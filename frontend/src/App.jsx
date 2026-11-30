@@ -114,6 +114,7 @@ function App() {
       </section>
 
       <div className="ticks"></div>
+      <div></div>
       <section id="spacer"></section>
     </>
   )
