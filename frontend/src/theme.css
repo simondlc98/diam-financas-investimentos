@@ -1,0 +1,197 @@
+:root {
+  --ft-bg: #101216;
+  --ft-header: #14161b;
+  --ft-card: #191c22;
+  --ft-border: #2b3038;
+  --ft-green: #b5f86b;
+  --ft-green-hover: #d0ffa2;
+  --ft-yellow: #f5ef85;
+  --ft-red: #ff525f;
+  --ft-blue: #6385ed;
+  --ft-purple: #ad83ed;
+  --ft-white: #f4f4f5;
+  --ft-gray: #9298a3;
+
+  --bs-body-bg: var(--ft-bg);
+  --bs-body-color: var(--ft-white);
+  --bs-border-color: var(--ft-border);
+  --bs-card-bg: var(--ft-card);
+  --bs-card-border-color: var(--ft-border);
+  --bs-secondary-color: var(--ft-gray);
+}
+
+body {
+  background-color: var(--ft-bg);
+  color: var(--ft-white);
+  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+}
+
+.fintrack-header {
+  background-color: var(--ft-header);
+  border-bottom: 1px solid var(--ft-border);
+}
+
+.fintrack-logo {
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -1.2px;
+  color: var(--ft-white);
+}
+
+.fintrack-logo span {
+  color: var(--ft-green);
+}
+
+.fintrack-card {
+  background-color: var(--ft-card);
+  border: 1px solid var(--ft-border);
+  border-radius: 16px;
+  color: var(--ft-white);
+}
+
+.fintrack-visual-panel {
+  background:
+    radial-gradient(
+      ellipse at top left,
+      rgba(181, 248, 107, 0.12),
+      transparent 60%
+    ),
+    var(--ft-card);
+  border: 1px solid var(--ft-border);
+  border-radius: 20px;
+}
+
+.fintrack-label {
+  color: var(--ft-green);
+  font-size: 0.7rem;
+  letter-spacing: 3px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.fintrack-headline {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -1.5px;
+}
+
+.fintrack-muted {
+  color: var(--ft-gray);
+}
+
+.fintrack-green {
+  color: var(--ft-green);
+}
+
+.fintrack-red {
+  color: var(--ft-red);
+}
+
+.fintrack-blue {
+  color: var(--ft-blue);
+}
+
+.fintrack-tabs {
+  border-bottom-color: var(--ft-border);
+}
+
+.fintrack-tabs .nav-link {
+  color: var(--ft-gray);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-weight: 600;
+  padding-bottom: 0.75rem;
+}
+
+.fintrack-tabs .nav-link:hover {
+  color: var(--ft-white);
+  border-color: transparent;
+}
+
+.fintrack-tabs .nav-link.active {
+  color: var(--ft-green);
+  background: transparent;
+  border-color: transparent;
+  border-bottom: 2px solid var(--ft-green);
+}
+
+.fintrack-input {
+  background-color: var(--ft-bg) !important;
+  border: 1px solid var(--ft-border) !important;
+  color: var(--ft-white) !important;
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+}
+
+.fintrack-input::placeholder {
+  color: #636975;
+}
+
+.fintrack-input:focus {
+  border-color: var(--ft-green) !important;
+  box-shadow: 0 0 0 0.2rem rgba(181, 248, 107, 0.15) !important;
+}
+
+.fintrack-btn-primary {
+  background-color: var(--ft-green);
+  border-color: var(--ft-green);
+  color: var(--ft-bg);
+  font-weight: 700;
+  border-radius: 8px;
+  padding: 0.65rem 1.25rem;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+.fintrack-btn-primary:hover,
+.fintrack-btn-primary:focus {
+  background-color: var(--ft-green-hover);
+  border-color: var(--ft-green-hover);
+  color: var(--ft-bg);
+  transform: translateY(-1px);
+}
+
+.fintrack-btn-primary:disabled {
+  background-color: var(--ft-green);
+  border-color: var(--ft-green);
+  color: var(--ft-bg);
+  opacity: 0.65;
+}
+
+.fintrack-btn-outline {
+  background: transparent;
+  border: 1px solid var(--ft-border);
+  color: var(--ft-white);
+  border-radius: 8px;
+}
+
+.fintrack-btn-outline:hover {
+  border-color: var(--ft-red);
+  color: var(--ft-red);
+  background: rgba(255, 82, 95, 0.08);
+}
+
+.fintrack-badge-mockup {
+  background-color: rgba(181, 248, 107, 0.14);
+  color: var(--ft-green);
+  border: 1px solid rgba(181, 248, 107, 0.3);
+  font-weight: 600;
+}
+
+.fintrack-table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--ft-white);
+  --bs-table-border-color: var(--ft-border);
+  --bs-table-hover-bg: rgba(255, 255, 255, 0.03);
+  --bs-table-hover-color: var(--ft-white);
+}
+
+.fintrack-table thead th {
+  color: var(--ft-gray);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}

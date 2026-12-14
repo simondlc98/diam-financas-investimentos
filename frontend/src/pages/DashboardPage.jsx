@@ -60,19 +60,20 @@ function DashboardPage({ user, onLogout }) {
   const transactions = dashboard?.recent_transactions || []
 
   return (
-    <div className="min-vh-100 bg-light">
-      <Navbar color="white" light className="border-bottom shadow-sm px-3">
+    <div className="min-vh-100">
+      <Navbar className="fintrack-header py-3">
         <Container className="d-flex justify-content-between align-items-center">
-          <NavbarBrand className="fw-bold mb-0">
-            Finanças &amp; Investimentos
+          <NavbarBrand tag="span" className="fintrack-logo mb-0">
+            Fin<span>Track</span>
           </NavbarBrand>
           <div className="d-flex align-items-center gap-3">
-            <span className="text-muted small">
-              Sessão: <strong>{user.username}</strong>
+            <span className="fintrack-muted small">
+              Sessão:{' '}
+              <strong className="text-white">{user.username}</strong>
             </span>
             <Button
-              color="outline-danger"
               size="sm"
+              className="fintrack-btn-outline"
               onClick={handleLogoutClick}
               disabled={loggingOut}
             >
@@ -85,12 +86,13 @@ function DashboardPage({ user, onLogout }) {
       <Container className="py-4">
         <div className="d-flex justify-content-between align-items-center mb-4">
           <div>
-            <h3 className="mb-1">Dashboard de {user.username}</h3>
-            <p className="text-muted small mb-0">
+            <div className="fintrack-label mb-1">DASHBOARD PESSOAL</div>
+            <h2 className="mb-1">Olá, {user.username}</h2>
+            <p className="fintrack-muted small mb-0">
               Resumo financeiro privado (apenas os teus dados)
             </p>
           </div>
-          <Badge color="secondary" pill>
+          <Badge pill className="fintrack-badge-mockup px-3 py-2">
             Mockup
           </Badge>
         </div>
@@ -99,62 +101,62 @@ function DashboardPage({ user, onLogout }) {
 
         {loading ? (
           <div className="text-center py-5">
-            <Spinner color="primary" />
+            <Spinner className="fintrack-green" />
           </div>
         ) : (
           <>
             <Row className="g-3 mb-4">
               <Col xs="12" sm="6" lg="3">
-                <Card className="shadow-sm h-100">
+                <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="text-muted small">Saldo Disponível</div>
-                    <h4 className="mt-2 mb-0">{summary.balance} €</h4>
+                    <div className="fintrack-muted small">Saldo Disponível</div>
+                    <h3 className="mt-2 mb-0">{summary.balance} €</h3>
                   </CardBody>
                 </Card>
               </Col>
               <Col xs="12" sm="6" lg="3">
-                <Card className="shadow-sm h-100">
+                <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="text-muted small">Receitas</div>
-                    <h4 className="mt-2 mb-0 text-success">
+                    <div className="fintrack-muted small">Receitas</div>
+                    <h3 className="mt-2 mb-0 fintrack-green">
                       +{summary.income} €
-                    </h4>
+                    </h3>
                   </CardBody>
                 </Card>
               </Col>
               <Col xs="12" sm="6" lg="3">
-                <Card className="shadow-sm h-100">
+                <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="text-muted small">Despesas</div>
-                    <h4 className="mt-2 mb-0 text-danger">
+                    <div className="fintrack-muted small">Despesas</div>
+                    <h3 className="mt-2 mb-0 fintrack-red">
                       -{summary.expenses} €
-                    </h4>
+                    </h3>
                   </CardBody>
                 </Card>
               </Col>
               <Col xs="12" sm="6" lg="3">
-                <Card className="shadow-sm h-100">
+                <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="text-muted small">Investimentos</div>
-                    <h4 className="mt-2 mb-0 text-primary">
+                    <div className="fintrack-muted small">Investimentos</div>
+                    <h3 className="mt-2 mb-0 fintrack-blue">
                       {summary.investments} €
-                    </h4>
+                    </h3>
                   </CardBody>
                 </Card>
               </Col>
             </Row>
 
-            <Card className="shadow-sm">
-              <CardHeader className="bg-white fw-semibold">
+            <Card className="fintrack-card">
+              <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
                 Movimentos recentes
               </CardHeader>
               <CardBody className="p-0">
                 {transactions.length === 0 ? (
-                  <div className="p-4 text-center text-muted">
+                  <div className="p-4 text-center fintrack-muted">
                     Ainda não tens movimentos registados na tua conta.
                   </div>
                 ) : (
-                  <Table responsive hover className="mb-0">
+                  <Table responsive hover className="fintrack-table mb-0">
                     <thead>
                       <tr>
                         <th>Descrição</th>
@@ -173,11 +175,11 @@ function DashboardPage({ user, onLogout }) {
                         return (
                           <tr key={item.id}>
                             <td>{item.title}</td>
-                            <td>{item.category}</td>
+                            <td className="fintrack-muted">{item.category}</td>
                             <td>
                               <Badge color={badge.color}>{badge.text}</Badge>
                             </td>
-                            <td>{item.date}</td>
+                            <td className="fintrack-muted">{item.date}</td>
                             <td className="text-end fw-semibold">
                               {item.amount} €
                             </td>
