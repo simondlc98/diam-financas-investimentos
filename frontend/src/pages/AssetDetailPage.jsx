@@ -124,7 +124,16 @@ function AssetDetailPage({ user, onLogout }) {
                 </CardBody>
               </Card>
 
-              <Row className="g-4 mb-4">
+              <Card className="fintrack-card mb-4">
+                <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
+                  Gráfico Interativo em Tempo Real (TradingView)
+                </CardHeader>
+                <CardBody className="p-2">
+                  <TradingViewAdvancedChart symbol={asset.tradingview_symbol} />
+                </CardBody>
+              </Card>
+
+              <Row className="g-4">
                 <Col lg="6">
                   <Card className="fintrack-card h-100">
                     <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
@@ -232,15 +241,6 @@ function AssetDetailPage({ user, onLogout }) {
                   </Card>
                 </Col>
               </Row>
-
-              <Card className="fintrack-card">
-                <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                  Gráfico Interativo em Tempo Real (TradingView)
-                </CardHeader>
-                <CardBody className="p-2">
-                  <TradingViewAdvancedChart symbol={asset.tradingview_symbol} />
-                </CardBody>
-              </Card>
             </>
           )
         )}

@@ -10,6 +10,10 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     container.innerHTML = ''
     const widgetDiv = document.createElement('div')
     widgetDiv.className = 'tradingview-widget-container__widget'
+    if (height) {
+      widgetDiv.style.height = '100%'
+      widgetDiv.style.width = '100%'
+    }
     container.appendChild(widgetDiv)
 
     const script = document.createElement('script')
@@ -52,9 +56,10 @@ export function TradingViewAdvancedChart({ symbol }) {
   return (
     <TradingViewWidget
       scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"
-      height={460}
+      height={620}
       config={{
-        autosize: true,
+        width: '100%',
+        height: 620,
         symbol,
         interval: 'D',
         timezone: 'Europe/Lisbon',
