@@ -204,7 +204,12 @@ function DashboardPage({ user, onLogout }) {
                         return (
                           <tr key={item.id}>
                             <td>
-                              <div className="fw-bold">{item.ticker}</div>
+                              <Link
+                                to={`/ativos/${item.slug}`}
+                                className="fw-bold fintrack-green text-decoration-none"
+                              >
+                                {item.ticker}
+                              </Link>
                               <div className="fintrack-muted small">{item.name}</div>
                             </td>
                             <td>

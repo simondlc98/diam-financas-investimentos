@@ -122,6 +122,10 @@ export function getDashboard() {
   return request('/dashboard/')
 }
 
+export function getAssetDetail(slug) {
+  return request(`/assets/${encodeURIComponent(slug)}/`)
+}
+
 export function logout() {
   return request('/auth/logout/', {
     method: 'POST',

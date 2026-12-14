@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Container, Spinner } from 'reactstrap'
 import { getMe, getStoredToken, logout, setStoredToken } from './api/auth'
+import AssetDetailPage from './pages/AssetDetailPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import OnboardingPage from './pages/OnboardingPage'
@@ -95,6 +96,14 @@ function App() {
           element={
             <ProtectedRoute user={user} requireOnboardingCompleted>
               <DashboardPage user={user} onLogout={handleLogout} />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/ativos/:slug"
+          element={
+            <ProtectedRoute user={user} requireOnboardingCompleted>
+              <AssetDetailPage user={user} onLogout={handleLogout} />
             </ProtectedRoute>
           }
         />
