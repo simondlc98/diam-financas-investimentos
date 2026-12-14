@@ -1,6 +1,16 @@
 from django.urls import path
 
-from .views import dashboard_view, health, login_view, logout_view, me_view, register_view
+from .views import (
+    complete_onboarding_view,
+    dashboard_view,
+    health,
+    login_view,
+    logout_view,
+    market_quote_view,
+    market_suggestions_view,
+    me_view,
+    register_view,
+)
 
 urlpatterns = [
     path("health/", health, name="health"),
@@ -8,5 +18,8 @@ urlpatterns = [
     path("auth/login/", login_view, name="auth-login"),
     path("auth/logout/", logout_view, name="auth-logout"),
     path("auth/me/", me_view, name="auth-me"),
+    path("market/suggestions/", market_suggestions_view, name="market-suggestions"),
+    path("market/quote/", market_quote_view, name="market-quote"),
+    path("onboarding/complete/", complete_onboarding_view, name="onboarding-complete"),
     path("dashboard/", dashboard_view, name="dashboard"),
 ]

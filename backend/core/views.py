@@ -1,18 +1,22 @@
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db import transaction
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Transaction
+from .market import SUGGESTED_ASSETS, fetch_ticker_info
+from .models import PortfolioAsset
 from .serializers import (
+    CompleteOnboardingSerializer,
     LoginSerializer,
+    PortfolioAssetSerializer,
     RegisterSerializer,
-    TransactionSerializer,
     UserSerializer,
+    get_or_create_profile,
 )
 
 
@@ -65,31 +69,168 @@ def me_view(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+def market_suggestions_view(request):
+    """Return curated asset suggestions for onboarding."""
+    return Response({"suggestions": SUGGESTED_ASSETS})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def market_quote_view(request):
+    """Fetch live quote and fundamentals for a ticker via yfinance."""
+    ticker = request.query_params.get("ticker", "").strip()
+    if not ticker:
+        return Response(
+            {"detail": "Parâmetro 'ticker' é obrigatório."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    data = fetch_ticker_info(ticker)
+    if not data:
+        return Response(
+            {"detail": f"Não foi possível obter dados para '{ticker.upper()}'."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+    return Response(data)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def complete_onboarding_view(request):
+    """Save risk profile and initial portfolio assets once per user."""
+    profile = get_or_create_profile(request.user)
+    if profile.onboarding_completed:
+        return Response(
+            {"detail": "O onboarding já foi concluído para esta conta."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    serializer = CompleteOnboardingSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    with transaction.atomic():
+        for item in serializer.validated_data["assets"]:
+            ticker = item["ticker"].strip().upper()
+            PortfolioAsset.objects.create(
+                user=request.user,
+                ticker=ticker,
+                name=(item.get("name") or ticker).strip(),
+                asset_type=item["asset_type"],
+                quantity=item["quantity"],
+                purchase_price=item["purchase_price"],
+                purchase_date=item.get("purchase_date"),
+                notes=item.get("notes", ""),
+            )
+
+        profile.risk_profile = serializer.validated_data["risk_profile"]
+        profile.onboarding_completed = True
+        profile.completed_at = timezone.now()
+        profile.save()
+
+    return Response({"user": UserSerializer(request.user).data})
+
+
+def _build_decision_insight(risk_profile, total_invested, crypto_share_pct, total_pnl_pct):
+    if total_invested <= 0:
+        return "Adiciona ativos ao teu portfólio para receberes análises personalizadas ao teu perfil de risco."
+    if risk_profile == "conservative" and crypto_share_pct > 20:
+        return (
+            f"Perfil Conservador: tens {crypto_share_pct:.1f}% em cripto, "
+            "acima do recomendado (≤20%). Considera reforçar ETFs diversificados ou ações defensivas."
+        )
+    if risk_profile == "aggressive" and total_pnl_pct < -10:
+        return (
+            f"Perfil Agressivo: o portfólio está a {total_pnl_pct:.1f}%. "
+            "Revê os fundamentos das posições com maior queda antes de reforçar."
+        )
+    return (
+        f"Portfólio alinhado com o perfil {dict(get_risk_labels())[risk_profile]} "
+        f"(retorno global de {total_pnl_pct:+.2f}%)."
+    )
+
+
+def get_risk_labels():
+    return [
+        ("conservative", "Conservador"),
+        ("moderate", "Moderado"),
+        ("aggressive", "Agressivo"),
+    ]
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def dashboard_view(request):
-    """Return asset tracking summary and recent entries scoped strictly to request.user."""
-    user_entries = Transaction.objects.filter(user=request.user)
+    """Return portfolio summary, yfinance-enriched assets, and decision insight for request.user."""
+    profile = get_or_create_profile(request.user)
+    user_assets = PortfolioAsset.objects.filter(user=request.user)
 
-    def sum_by_type(asset_type):
-        total = user_entries.filter(entry_type=asset_type).aggregate(
-            total=Sum("amount")
-        )["total"]
-        return total if total is not None else Decimal("0.00")
+    total_invested = Decimal("0")
+    total_current = Decimal("0")
+    by_type = {
+        PortfolioAsset.AssetType.STOCK: Decimal("0"),
+        PortfolioAsset.AssetType.CRYPTO: Decimal("0"),
+        PortfolioAsset.AssetType.OTHER: Decimal("0"),
+    }
 
-    stocks = sum_by_type(Transaction.AssetType.STOCK)
-    crypto = sum_by_type(Transaction.AssetType.CRYPTO)
-    other = sum_by_type(Transaction.AssetType.OTHER)
-    total_value = stocks + crypto + other
+    enriched_assets = []
+    for asset in user_assets:
+        invested = asset.quantity * asset.purchase_price
+        quote = fetch_ticker_info(asset.ticker)
 
-    recent = user_entries[:5]
+        if quote and quote.get("current_price") is not None:
+            current_price = Decimal(str(quote["current_price"]))
+        else:
+            current_price = asset.purchase_price
+
+        current_value = asset.quantity * current_price
+        pnl = current_value - invested
+        pnl_pct = (pnl / invested * Decimal("100")) if invested > 0 else Decimal("0")
+
+        total_invested += invested
+        total_current += current_value
+        by_type[asset.asset_type] = by_type.get(asset.asset_type, Decimal("0")) + current_value
+
+        serialized = PortfolioAssetSerializer(asset).data
+        serialized.update(
+            {
+                "invested_value": f"{invested:.2f}",
+                "current_price": f"{current_price:.4f}",
+                "current_value": f"{current_value:.2f}",
+                "profit_loss": f"{pnl:.2f}",
+                "profit_loss_pct": f"{pnl_pct:.2f}",
+                "market": quote,
+            }
+        )
+        enriched_assets.append(serialized)
+
+    total_pnl = total_current - total_invested
+    total_pnl_pct = (
+        float(total_pnl / total_invested * Decimal("100"))
+        if total_invested > 0
+        else 0.0
+    )
+    crypto_val = by_type[PortfolioAsset.AssetType.CRYPTO]
+    crypto_share = float(crypto_val / total_current * Decimal("100")) if total_current > 0 else 0.0
+
+    insight = _build_decision_insight(
+        profile.risk_profile,
+        total_invested,
+        crypto_share,
+        total_pnl_pct,
+    )
+
     return Response(
         {
             "user": UserSerializer(request.user).data,
             "summary": {
-                "total_value": f"{total_value:.2f}",
-                "stocks": f"{stocks:.2f}",
-                "crypto": f"{crypto:.2f}",
-                "other": f"{other:.2f}",
+                "total_value": f"{total_current:.2f}",
+                "total_invested": f"{total_invested:.2f}",
+                "profit_loss": f"{total_pnl:.2f}",
+                "profit_loss_pct": f"{total_pnl_pct:.2f}",
+                "stocks": f"{by_type[PortfolioAsset.AssetType.STOCK]:.2f}",
+                "crypto": f"{crypto_val:.2f}",
+                "other": f"{by_type[PortfolioAsset.AssetType.OTHER]:.2f}",
             },
-            "recent_transactions": TransactionSerializer(recent, many=True).data,
+            "decision_insight": insight,
+            "assets": enriched_assets,
         }
     )

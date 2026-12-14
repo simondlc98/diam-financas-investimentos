@@ -1,20 +1,30 @@
+from decimal import Decimal
+
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
-from .models import Transaction
+from .models import PortfolioAsset, UserProfile
+
+
+def get_or_create_profile(user):
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    return profile
 
 
 class UserSerializer(serializers.ModelSerializer):
+    onboarding_completed = serializers.SerializerMethodField()
+    risk_profile = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ("id", "username", "email")
+        fields = ("id", "username", "email", "onboarding_completed", "risk_profile")
 
+    def get_onboarding_completed(self, obj):
+        return get_or_create_profile(obj).onboarding_completed
 
-class TransactionSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Transaction
-        fields = ("id", "title", "category", "entry_type", "amount", "date")
+    def get_risk_profile(self, obj):
+        return get_or_create_profile(obj).risk_profile
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -31,11 +41,13 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        return User.objects.create_user(
+        user = User.objects.create_user(
             username=validated_data["username"],
             email=validated_data.get("email", ""),
             password=validated_data["password"],
         )
+        UserProfile.objects.create(user=user)
+        return user
 
 
 class LoginSerializer(serializers.Serializer):
@@ -51,3 +63,40 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError("Credenciais inválidas.")
         attrs["user"] = user
         return attrs
+
+
+class PortfolioAssetSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PortfolioAsset
+        fields = (
+            "id",
+            "ticker",
+            "name",
+            "asset_type",
+            "quantity",
+            "purchase_price",
+            "purchase_date",
+            "notes",
+        )
+
+
+class OnboardingAssetInputSerializer(serializers.Serializer):
+    ticker = serializers.CharField(max_length=20)
+    name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    asset_type = serializers.ChoiceField(
+        choices=PortfolioAsset.AssetType.choices,
+        default=PortfolioAsset.AssetType.STOCK,
+    )
+    quantity = serializers.DecimalField(
+        max_digits=18, decimal_places=6, min_value=Decimal("0.000001")
+    )
+    purchase_price = serializers.DecimalField(
+        max_digits=14, decimal_places=4, min_value=Decimal("0.0001")
+    )
+    purchase_date = serializers.DateField(required=False, allow_null=True)
+    notes = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class CompleteOnboardingSerializer(serializers.Serializer):
+    risk_profile = serializers.ChoiceField(choices=UserProfile.RiskProfile.choices)
+    assets = OnboardingAssetInputSerializer(many=True, required=False, default=list)
