@@ -88,10 +88,10 @@ class OnboardingAssetInputSerializer(serializers.Serializer):
         default=PortfolioAsset.AssetType.STOCK,
     )
     quantity = serializers.DecimalField(
-        max_digits=18, decimal_places=6, min_value=Decimal("0.000001")
+        max_digits=20, decimal_places=8, min_value=Decimal("0.00000001")
     )
     purchase_price = serializers.DecimalField(
-        max_digits=14, decimal_places=4, min_value=Decimal("0.0001")
+        max_digits=20, decimal_places=8, min_value=Decimal("0.00000001")
     )
     purchase_date = serializers.DateField(required=False, allow_null=True)
     notes = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")

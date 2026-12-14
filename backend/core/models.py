@@ -43,8 +43,8 @@ class PortfolioAsset(models.Model):
         choices=AssetType.choices,
         default=AssetType.STOCK,
     )
-    quantity = models.DecimalField(max_digits=18, decimal_places=6)
-    purchase_price = models.DecimalField(max_digits=14, decimal_places=4)
+    quantity = models.DecimalField(max_digits=20, decimal_places=8)
+    purchase_price = models.DecimalField(max_digits=20, decimal_places=8)
     purchase_date = models.DateField(null=True, blank=True)
     notes = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
