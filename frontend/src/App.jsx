@@ -4,10 +4,14 @@ import { Container, Spinner } from 'reactstrap'
 import { getMe, getStoredToken, logout, setStoredToken } from './api/auth'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
+import OnboardingPage from './pages/OnboardingPage'
 
-function ProtectedRoute({ user, children }) {
+function ProtectedRoute({ user, requireOnboardingCompleted, children }) {
   if (!user) {
     return <Navigate to="/login" replace />
+  }
+  if (requireOnboardingCompleted && !user.onboarding_completed) {
+    return <Navigate to="/onboarding" replace />
   }
   return children
 }
@@ -55,25 +59,41 @@ function App() {
           path="/login"
           element={
             user ? (
-              <Navigate to="/dashboard" replace />
+              <Navigate
+                to={user.onboarding_completed ? '/dashboard' : '/onboarding'}
+                replace
+              />
             ) : (
               <LoginPage onAuthenticated={setUser} />
             )
           }
         />
         <Route
+          path="/onboarding"
+          element={
+            <ProtectedRoute user={user} requireOnboardingCompleted={false}>
+              {user?.onboarding_completed ? (
+                <Navigate to="/dashboard" replace />
+              ) : (
+                <OnboardingPage
+                  user={user}
+                  onCompleted={setUser}
+                  onLogout={handleLogout}
+                />
+              )}
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/dashboard"
           element={
-            <ProtectedRoute user={user}>
+            <ProtectedRoute user={user} requireOnboardingCompleted>
               <DashboardPage user={user} onLogout={handleLogout} />
             </ProtectedRoute>
           }
         />
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route
-          path="*"
-          element={<Navigate to="/dashboard" replace />}
-        />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
   )

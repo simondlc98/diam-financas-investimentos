@@ -75,6 +75,21 @@ export function getMe() {
   return request('/auth/me/')
 }
 
+export function getMarketSuggestions() {
+  return request('/market/suggestions/')
+}
+
+export function getMarketQuote(ticker) {
+  return request(`/market/quote/?ticker=${encodeURIComponent(ticker)}`)
+}
+
+export function completeOnboarding(payload) {
+  return request('/onboarding/complete/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function getDashboard() {
   return request('/dashboard/')
 }

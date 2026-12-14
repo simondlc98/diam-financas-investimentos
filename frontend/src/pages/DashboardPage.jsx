@@ -17,10 +17,16 @@ import {
 } from 'reactstrap'
 import { getDashboard } from '../api/auth'
 
-const ENTRY_TYPE_LABELS = {
+const ASSET_TYPE_LABELS = {
   stock: { text: 'Ações', color: 'success' },
   crypto: { text: 'Cripto', color: 'warning' },
   other: { text: 'Outros Ativos', color: 'primary' },
+}
+
+const RISK_LABELS = {
+  conservative: 'Conservador',
+  moderate: 'Moderado',
+  aggressive: 'Agressivo',
 }
 
 function DashboardPage({ user, onLogout }) {
@@ -54,11 +60,15 @@ function DashboardPage({ user, onLogout }) {
 
   const summary = dashboard?.summary || {
     total_value: '0.00',
+    total_invested: '0.00',
+    profit_loss: '0.00',
+    profit_loss_pct: '0.00',
     stocks: '0.00',
     crypto: '0.00',
     other: '0.00',
   }
-  const transactions = dashboard?.recent_transactions || []
+  const assets = dashboard?.assets || []
+  const pnlPositive = Number(summary.profit_loss) >= 0
 
   return (
     <div className="min-vh-100">
@@ -85,16 +95,16 @@ function DashboardPage({ user, onLogout }) {
       </Navbar>
 
       <Container className="py-4">
-        <div className="d-flex justify-content-between align-items-center mb-4">
+        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
           <div>
             <div className="fintrack-label mb-1">PORTFÓLIO DE ATIVOS</div>
             <h2 className="mb-1">Olá, {user.username}</h2>
             <p className="fintrack-muted small mb-0">
-              Tracking privado de ações, criptos e outros ativos
+              Tracking privado de ações, criptos e outros ativos (dados via Yahoo Finance)
             </p>
           </div>
           <Badge pill className="fintrack-badge-mockup px-3 py-2">
-            Mockup
+            Perfil: {RISK_LABELS[user.risk_profile] || user.risk_profile}
           </Badge>
         </div>
 
@@ -106,12 +116,39 @@ function DashboardPage({ user, onLogout }) {
           </div>
         ) : (
           <>
+            {dashboard?.decision_insight && (
+              <Card className="fintrack-card mb-4" style={{ borderColor: 'rgba(181, 248, 107, 0.35)' }}>
+                <CardBody className="py-3">
+                  <div className="fintrack-label mb-1">APOIO À DECISÃO</div>
+                  <div className="small">{dashboard.decision_insight}</div>
+                </CardBody>
+              </Card>
+            )}
+
             <Row className="g-3 mb-4">
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="fintrack-muted small">Valor Total</div>
-                    <h3 className="mt-2 mb-0">{summary.total_value} €</h3>
+                    <div className="fintrack-muted small">Valor Atual</div>
+                    <h3 className="mt-2 mb-0">{summary.total_value}</h3>
+                    <div className="fintrack-muted small mt-1">
+                      Investido: {summary.total_invested}
+                    </div>
+                  </CardBody>
+                </Card>
+              </Col>
+              <Col xs="12" sm="6" lg="3">
+                <Card className="fintrack-card h-100">
+                  <CardBody>
+                    <div className="fintrack-muted small">Lucro / Prejuízo</div>
+                    <h3 className={`mt-2 mb-0 ${pnlPositive ? 'fintrack-green' : 'fintrack-red'}`}>
+                      {pnlPositive ? '+' : ''}
+                      {summary.profit_loss}
+                    </h3>
+                    <div className={`small mt-1 ${pnlPositive ? 'fintrack-green' : 'fintrack-red'}`}>
+                      {pnlPositive ? '+' : ''}
+                      {summary.profit_loss_pct}%
+                    </div>
                   </CardBody>
                 </Card>
               </Col>
@@ -119,28 +156,16 @@ function DashboardPage({ user, onLogout }) {
                 <Card className="fintrack-card h-100">
                   <CardBody>
                     <div className="fintrack-muted small">Ações</div>
-                    <h3 className="mt-2 mb-0 fintrack-green">
-                      {summary.stocks} €
-                    </h3>
+                    <h3 className="mt-2 mb-0 fintrack-green">{summary.stocks}</h3>
                   </CardBody>
                 </Card>
               </Col>
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="fintrack-muted small">Cripto</div>
-                    <h3 className="mt-2 mb-0" style={{ color: 'var(--ft-yellow)' }}>
-                      {summary.crypto} €
-                    </h3>
-                  </CardBody>
-                </Card>
-              </Col>
-              <Col xs="12" sm="6" lg="3">
-                <Card className="fintrack-card h-100">
-                  <CardBody>
-                    <div className="fintrack-muted small">Outros Ativos</div>
+                    <div className="fintrack-muted small">Cripto &amp; Outros</div>
                     <h3 className="mt-2 mb-0 fintrack-blue">
-                      {summary.other} €
+                      {(Number(summary.crypto) + Number(summary.other)).toFixed(2)}
                     </h3>
                   </CardBody>
                 </Card>
@@ -149,10 +174,10 @@ function DashboardPage({ user, onLogout }) {
 
             <Card className="fintrack-card">
               <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                Ativos recentes
+                Portfólio de ativos
               </CardHeader>
               <CardBody className="p-0">
-                {transactions.length === 0 ? (
+                {assets.length === 0 ? (
                   <div className="p-4 text-center fintrack-muted">
                     Ainda não tens ações, criptos ou ativos registados na tua conta.
                   </div>
@@ -161,28 +186,62 @@ function DashboardPage({ user, onLogout }) {
                     <thead>
                       <tr>
                         <th>Ativo</th>
-                        <th>Categoria</th>
                         <th>Tipo</th>
-                        <th>Data</th>
-                        <th className="text-end">Valor</th>
+                        <th>Qtd</th>
+                        <th>Compra</th>
+                        <th>Atual (yfinance)</th>
+                        <th>P/E · Setor</th>
+                        <th className="text-end">P&amp;L</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {transactions.map((item) => {
-                        const badge = ENTRY_TYPE_LABELS[item.entry_type] || {
-                          text: item.entry_type,
+                      {assets.map((item) => {
+                        const badge = ASSET_TYPE_LABELS[item.asset_type] || {
+                          text: item.asset_type,
                           color: 'secondary',
                         }
+                        const itemPnlPositive = Number(item.profit_loss) >= 0
                         return (
                           <tr key={item.id}>
-                            <td>{item.title}</td>
-                            <td className="fintrack-muted">{item.category}</td>
+                            <td>
+                              <div className="fw-bold">{item.ticker}</div>
+                              <div className="fintrack-muted small">{item.name}</div>
+                            </td>
                             <td>
                               <Badge color={badge.color}>{badge.text}</Badge>
                             </td>
-                            <td className="fintrack-muted">{item.date}</td>
-                            <td className="text-end fw-semibold">
-                              {item.amount} €
+                            <td>{Number(item.quantity)}</td>
+                            <td>{Number(item.purchase_price).toFixed(2)}</td>
+                            <td>
+                              <div>{Number(item.current_price).toFixed(2)}</div>
+                              {item.market?.day_change_pct !== null &&
+                                item.market?.day_change_pct !== undefined && (
+                                  <div
+                                    className={`small ${
+                                      item.market.day_change_pct >= 0
+                                        ? 'fintrack-green'
+                                        : 'fintrack-red'
+                                    }`}
+                                  >
+                                    Dia: {item.market.day_change_pct >= 0 ? '+' : ''}
+                                    {item.market.day_change_pct}%
+                                  </div>
+                                )}
+                            </td>
+                            <td className="fintrack-muted small">
+                              {item.market?.pe_ratio
+                                ? `P/E ${item.market.pe_ratio.toFixed(1)}`
+                                : 'P/E N/D'}{' '}
+                              · {item.market?.sector || 'N/D'}
+                            </td>
+                            <td
+                              className={`text-end fw-semibold ${
+                                itemPnlPositive ? 'fintrack-green' : 'fintrack-red'
+                              }`}
+                            >
+                              {itemPnlPositive ? '+' : ''}
+                              {item.profit_loss} ({itemPnlPositive ? '+' : ''}
+                              {item.profit_loss_pct}%)
                             </td>
                           </tr>
                         )
