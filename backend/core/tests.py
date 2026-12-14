@@ -70,23 +70,23 @@ class DashboardAPITests(APITestCase):
 
         Transaction.objects.create(
             user=user_a,
-            title="Salário",
-            category="Trabalho",
-            entry_type=Transaction.EntryType.INCOME,
+            title="Apple (AAPL)",
+            category="Tecnologia",
+            entry_type=Transaction.AssetType.STOCK,
             amount=Decimal("2000.00"),
         )
         Transaction.objects.create(
             user=user_a,
-            title="ETF S&P 500",
-            category="Bolsa",
-            entry_type=Transaction.EntryType.INVESTMENT,
+            title="Bitcoin (BTC)",
+            category="Cripto",
+            entry_type=Transaction.AssetType.CRYPTO,
             amount=Decimal("500.00"),
         )
         Transaction.objects.create(
             user=user_b,
             title="Segredo do Bob",
             category="Outros",
-            entry_type=Transaction.EntryType.INCOME,
+            entry_type=Transaction.AssetType.OTHER,
             amount=Decimal("9999.00"),
         )
 
@@ -96,9 +96,9 @@ class DashboardAPITests(APITestCase):
         response = self.client.get(reverse("dashboard"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["user"]["username"], "alice")
-        self.assertEqual(response.data["summary"]["income"], "2000.00")
-        self.assertEqual(response.data["summary"]["investments"], "500.00")
-        self.assertEqual(response.data["summary"]["balance"], "1500.00")
+        self.assertEqual(response.data["summary"]["stocks"], "2000.00")
+        self.assertEqual(response.data["summary"]["crypto"], "500.00")
+        self.assertEqual(response.data["summary"]["total_value"], "2500.00")
         titles = [item["title"] for item in response.data["recent_transactions"]]
         self.assertEqual(len(titles), 2)
         self.assertNotIn("Segredo do Bob", titles)

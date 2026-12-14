@@ -66,29 +66,29 @@ def me_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_view(request):
-    """Return dashboard summary and recent transactions scoped strictly to request.user."""
-    user_transactions = Transaction.objects.filter(user=request.user)
+    """Return asset tracking summary and recent entries scoped strictly to request.user."""
+    user_entries = Transaction.objects.filter(user=request.user)
 
-    def sum_by_type(entry_type):
-        total = user_transactions.filter(entry_type=entry_type).aggregate(
+    def sum_by_type(asset_type):
+        total = user_entries.filter(entry_type=asset_type).aggregate(
             total=Sum("amount")
         )["total"]
         return total if total is not None else Decimal("0.00")
 
-    income = sum_by_type(Transaction.EntryType.INCOME)
-    expenses = sum_by_type(Transaction.EntryType.EXPENSE)
-    investments = sum_by_type(Transaction.EntryType.INVESTMENT)
-    balance = income - expenses - investments
+    stocks = sum_by_type(Transaction.AssetType.STOCK)
+    crypto = sum_by_type(Transaction.AssetType.CRYPTO)
+    other = sum_by_type(Transaction.AssetType.OTHER)
+    total_value = stocks + crypto + other
 
-    recent = user_transactions[:5]
+    recent = user_entries[:5]
     return Response(
         {
             "user": UserSerializer(request.user).data,
             "summary": {
-                "balance": f"{balance:.2f}",
-                "income": f"{income:.2f}",
-                "expenses": f"{expenses:.2f}",
-                "investments": f"{investments:.2f}",
+                "total_value": f"{total_value:.2f}",
+                "stocks": f"{stocks:.2f}",
+                "crypto": f"{crypto:.2f}",
+                "other": f"{other:.2f}",
             },
             "recent_transactions": TransactionSerializer(recent, many=True).data,
         }

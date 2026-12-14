@@ -3,10 +3,10 @@ from django.db import models
 
 
 class Transaction(models.Model):
-    class EntryType(models.TextChoices):
-        INCOME = "income", "Receita"
-        EXPENSE = "expense", "Despesa"
-        INVESTMENT = "investment", "Investimento"
+    class AssetType(models.TextChoices):
+        STOCK = "stock", "Ações"
+        CRYPTO = "crypto", "Cripto"
+        OTHER = "other", "Outros Ativos"
 
     user = models.ForeignKey(
         User,
@@ -14,11 +14,11 @@ class Transaction(models.Model):
         related_name="transactions",
     )
     title = models.CharField(max_length=120)
-    category = models.CharField(max_length=60, default="Geral")
+    category = models.CharField(max_length=60, default="Ações")
     entry_type = models.CharField(
         max_length=20,
-        choices=EntryType.choices,
-        default=EntryType.EXPENSE,
+        choices=AssetType.choices,
+        default=AssetType.STOCK,
     )
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     date = models.DateField(auto_now_add=True)
