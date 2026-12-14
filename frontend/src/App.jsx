@@ -23,6 +23,12 @@ function App() {
   )
 
   useEffect(() => {
+    const handleUnauthorized = () => setUser(null)
+    window.addEventListener('auth:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
+  }, [])
+
+  useEffect(() => {
     const token = getStoredToken()
     if (!token) {
       return

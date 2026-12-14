@@ -36,21 +36,26 @@ function extractErrorMessage(data) {
 }
 
 async function request(path, options = {}) {
-  const token = getStoredToken()
+  const { includeAuth = true, ...fetchOptions } = options
+  const token = includeAuth ? getStoredToken() : null
   const headers = {
     'Content-Type': 'application/json',
-    ...options.headers,
+    ...fetchOptions.headers,
   }
   if (token) {
     headers.Authorization = `Token ${token}`
   }
 
   const response = await fetch(`/api${path}`, {
-    ...options,
+    ...fetchOptions,
     headers,
   })
 
   const data = await response.json().catch(() => null)
+  if (response.status === 401 && includeAuth) {
+    setStoredToken(null)
+    window.dispatchEvent(new Event('auth:unauthorized'))
+  }
   if (!response.ok) {
     throw new Error(extractErrorMessage(data))
   }
@@ -60,6 +65,7 @@ async function request(path, options = {}) {
 export function login(credentials) {
   return request('/auth/login/', {
     method: 'POST',
+    includeAuth: false,
     body: JSON.stringify(credentials),
   })
 }
@@ -67,6 +73,7 @@ export function login(credentials) {
 export function register(payload) {
   return request('/auth/register/', {
     method: 'POST',
+    includeAuth: false,
     body: JSON.stringify(payload),
   })
 }
