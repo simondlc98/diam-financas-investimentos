@@ -1,3 +1,4 @@
+# Python & virtualenvs
 venv/
 .venv/
 env/
@@ -5,10 +6,26 @@ ENV/
 __pycache__/
 *.py[cod]
 *.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Base de dados local
+*.sqlite3
+*.db
+
+# Node / Frontend
 node_modules/
 dist/
 build/
-.env
-.idea/
-.DS_Store
+*.log
 
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# IDEs e sistema
+.idea/
+.vscode/
+.DS_Store
