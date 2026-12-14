@@ -1,10 +1,19 @@
+from decimal import Decimal
+
+from django.db.models import Sum
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from .models import Transaction
+from .serializers import (
+    LoginSerializer,
+    RegisterSerializer,
+    TransactionSerializer,
+    UserSerializer,
+)
 
 
 @api_view(["GET"])
@@ -52,3 +61,35 @@ def logout_view(request):
 def me_view(request):
     """Return the authenticated user's profile."""
     return Response(UserSerializer(request.user).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def dashboard_view(request):
+    """Return dashboard summary and recent transactions scoped strictly to request.user."""
+    user_transactions = Transaction.objects.filter(user=request.user)
+
+    def sum_by_type(entry_type):
+        total = user_transactions.filter(entry_type=entry_type).aggregate(
+            total=Sum("amount")
+        )["total"]
+        return total if total is not None else Decimal("0.00")
+
+    income = sum_by_type(Transaction.EntryType.INCOME)
+    expenses = sum_by_type(Transaction.EntryType.EXPENSE)
+    investments = sum_by_type(Transaction.EntryType.INVESTMENT)
+    balance = income - expenses - investments
+
+    recent = user_transactions[:5]
+    return Response(
+        {
+            "user": UserSerializer(request.user).data,
+            "summary": {
+                "balance": f"{balance:.2f}",
+                "income": f"{income:.2f}",
+                "expenses": f"{expenses:.2f}",
+                "investments": f"{investments:.2f}",
+            },
+            "recent_transactions": TransactionSerializer(recent, many=True).data,
+        }
+    )
