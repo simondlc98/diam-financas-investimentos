@@ -70,6 +70,7 @@ class PortfolioAssetSerializer(serializers.ModelSerializer):
         model = PortfolioAsset
         fields = (
             "id",
+            "slug",
             "ticker",
             "name",
             "asset_type",
@@ -77,6 +78,7 @@ class PortfolioAssetSerializer(serializers.ModelSerializer):
             "purchase_price",
             "purchase_date",
             "notes",
+            "market_snapshot",
         )
 
 

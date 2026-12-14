@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils.text import slugify
 
 
 class UserProfile(models.Model):
@@ -37,6 +38,7 @@ class PortfolioAsset(models.Model):
         related_name="assets",
     )
     ticker = models.CharField(max_length=20)
+    slug = models.SlugField(max_length=50, blank=True)
     name = models.CharField(max_length=120)
     asset_type = models.CharField(
         max_length=20,
@@ -47,10 +49,26 @@ class PortfolioAsset(models.Model):
     purchase_price = models.DecimalField(max_digits=20, decimal_places=8)
     purchase_date = models.DateField(null=True, blank=True)
     notes = models.CharField(max_length=255, blank=True, default="")
+    market_snapshot = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.ticker) or "ativo"
+            candidate = base
+            counter = 2
+            while (
+                PortfolioAsset.objects.filter(user=self.user, slug=candidate)
+                .exclude(pk=self.pk)
+                .exists()
+            ):
+                candidate = f"{base}-{counter}"
+                counter += 1
+            self.slug = candidate
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.user.username} - {self.ticker} ({self.quantity})"

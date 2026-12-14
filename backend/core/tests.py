@@ -156,3 +156,38 @@ class OnboardingAndDashboardTests(APITestCase):
         self.assertEqual(res.data["summary"]["profit_loss"], "100.00")
         self.assertEqual(len(res.data["assets"]), 1)
         self.assertEqual(res.data["assets"][0]["ticker"], "AAPL")
+        self.assertEqual(res.data["assets"][0]["slug"], "aapl")
+
+    @patch("core.views.fetch_ticker_info")
+    def test_asset_detail_by_slug_returns_saved_and_live_data_and_isolates_user(self, mock_fetch):
+        mock_fetch.return_value = {
+            "ticker": "BTC-USD",
+            "name": "Bitcoin USD",
+            "current_price": 60000.0,
+            "currency": "USD",
+            "sector": "CRYPTOCURRENCY",
+        }
+        user_a = User.objects.create_user(username="lena", password="password123")
+        user_b = User.objects.create_user(username="rui", password="password123")
+        asset_b = PortfolioAsset.objects.create(
+            user=user_b,
+            ticker="BTC-USD",
+            name="Bitcoin",
+            asset_type=PortfolioAsset.AssetType.CRYPTO,
+            quantity=Decimal("0.5"),
+            purchase_price=Decimal("40000.00"),
+            market_snapshot={"current_price": 55000.0, "sector": "CRYPTOCURRENCY"},
+        )
+
+        token_b = Token.objects.create(user=user_b)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_b.key}")
+        res_b = self.client.get(reverse("asset-detail", kwargs={"slug": asset_b.slug}))
+        self.assertEqual(res_b.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_b.data["tradingview_symbol"], "CRYPTO:BTCUSD")
+        self.assertEqual(res_b.data["saved_market_data"]["current_price"], 55000.0)
+        self.assertEqual(res_b.data["live_market_data"]["current_price"], 60000.0)
+
+        token_a = Token.objects.create(user=user_a)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_a.key}")
+        res_a = self.client.get(reverse("asset-detail", kwargs={"slug": asset_b.slug}))
+        self.assertEqual(res_a.status_code, status.HTTP_404_NOT_FOUND)

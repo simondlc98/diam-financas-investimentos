@@ -102,3 +102,17 @@ def fetch_ticker_info(raw_ticker):
         }
     except Exception:
         return None
+
+
+def to_tradingview_symbol(raw_ticker):
+    """Map a Yahoo Finance ticker to a TradingView widget symbol."""
+    symbol = (raw_ticker or "").strip().upper()
+    if symbol.endswith("-USD"):
+        return f"CRYPTO:{symbol.replace('-USD', 'USD')}"
+    if symbol.endswith("-EUR"):
+        return f"CRYPTO:{symbol.replace('-EUR', 'EUR')}"
+    if symbol.endswith(".DE"):
+        return f"XETR:{symbol[:-3]}"
+    if symbol.endswith(".LS"):
+        return f"EURONEXT:{symbol[:-3]}"
+    return symbol

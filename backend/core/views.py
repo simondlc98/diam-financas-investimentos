@@ -8,7 +8,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .market import SUGGESTED_ASSETS, fetch_ticker_info
+from .market import SUGGESTED_ASSETS, fetch_ticker_info, to_tradingview_symbol
 from .models import PortfolioAsset
 from .serializers import (
     CompleteOnboardingSerializer,
@@ -110,6 +110,9 @@ def complete_onboarding_view(request):
     with transaction.atomic():
         for item in serializer.validated_data["assets"]:
             ticker = item["ticker"].strip().upper()
+            snapshot = fetch_ticker_info(ticker) or {}
+            if snapshot:
+                snapshot["fetched_at"] = timezone.now().isoformat()
             PortfolioAsset.objects.create(
                 user=request.user,
                 ticker=ticker,
@@ -119,6 +122,7 @@ def complete_onboarding_view(request):
                 purchase_price=item["purchase_price"],
                 purchase_date=item.get("purchase_date"),
                 notes=item.get("notes", ""),
+                market_snapshot=snapshot,
             )
 
         profile.risk_profile = serializer.validated_data["risk_profile"]
@@ -178,6 +182,13 @@ def dashboard_view(request):
 
         if quote and quote.get("current_price") is not None:
             current_price = Decimal(str(quote["current_price"]))
+            snapshot = dict(quote)
+            snapshot["fetched_at"] = timezone.now().isoformat()
+            asset.market_snapshot = snapshot
+            asset.save(update_fields=["market_snapshot"])
+        elif asset.market_snapshot.get("current_price") is not None:
+            current_price = Decimal(str(asset.market_snapshot["current_price"]))
+            quote = asset.market_snapshot
         else:
             current_price = asset.purchase_price
 
@@ -234,3 +245,48 @@ def dashboard_view(request):
             "assets": enriched_assets,
         }
     )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def asset_detail_view(request, slug):
+    """Return individual asset details combining saved yfinance data and live quote."""
+    asset = PortfolioAsset.objects.filter(user=request.user, slug=slug).first()
+    if not asset:
+        return Response(
+            {"detail": "Ativo não encontrado."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    saved_snapshot = dict(asset.market_snapshot or {})
+    live_quote = fetch_ticker_info(asset.ticker)
+    if live_quote and live_quote.get("current_price") is not None:
+        updated_snapshot = dict(live_quote)
+        updated_snapshot["fetched_at"] = timezone.now().isoformat()
+        asset.market_snapshot = updated_snapshot
+        asset.save(update_fields=["market_snapshot"])
+        current_price = Decimal(str(live_quote["current_price"]))
+    elif saved_snapshot.get("current_price") is not None:
+        current_price = Decimal(str(saved_snapshot["current_price"]))
+    else:
+        current_price = asset.purchase_price
+
+    invested = asset.quantity * asset.purchase_price
+    current_value = asset.quantity * current_price
+    pnl = current_value - invested
+    pnl_pct = (pnl / invested * Decimal("100")) if invested > 0 else Decimal("0")
+
+    data = PortfolioAssetSerializer(asset).data
+    data.update(
+        {
+            "invested_value": f"{invested:.2f}",
+            "current_price": f"{current_price:.4f}",
+            "current_value": f"{current_value:.2f}",
+            "profit_loss": f"{pnl:.2f}",
+            "profit_loss_pct": f"{pnl_pct:.2f}",
+            "saved_market_data": saved_snapshot,
+            "live_market_data": live_quote,
+            "tradingview_symbol": to_tradingview_symbol(asset.ticker),
+        }
+    )
+    return Response(data)
