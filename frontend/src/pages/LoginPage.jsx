@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Alert,
   Button,
@@ -58,10 +59,9 @@ function LoginPage({ onAuthenticated }) {
     <div className="min-vh-100 d-flex flex-column">
       <Navbar className="fintrack-header py-3">
         <Container className="d-flex justify-content-between align-items-center">
-          <NavbarBrand tag="span" className="fintrack-logo mb-0">
+          <NavbarBrand tag={Link} to="/dashboard" className="fintrack-logo mb-0">
             Fin<span>Track</span>
           </NavbarBrand>
-          <span className="fintrack-muted small">Invest. Manage. Grow.</span>
         </Container>
       </Navbar>
 
@@ -74,26 +74,10 @@ function LoginPage({ onAuthenticated }) {
                 Controla as tuas <span className="fintrack-green">finanças</span>{' '}
                 num só lugar.
               </h1>
-              <p className="fintrack-muted mb-4">
-                Acompanha receitas, despesas e investimentos com uma conta
-                pessoal isolada e segura no Django.
+              <p className="fintrack-muted mb-0">
+                Acompanha receitas, despesas e investimentos de forma simples e
+                organizada.
               </p>
-              <Row className="g-3 mt-2">
-                <Col sm="6">
-                  <Card className="fintrack-card p-3">
-                    <div className="fintrack-muted small">Carteira</div>
-                    <div className="fs-5 fw-bold fintrack-green mt-1">
-                      100% Privada
-                    </div>
-                  </Card>
-                </Col>
-                <Col sm="6">
-                  <Card className="fintrack-card p-3">
-                    <div className="fintrack-muted small">Autenticação</div>
-                    <div className="fs-5 fw-bold mt-1">Token DRF</div>
-                  </Card>
-                </Col>
-              </Row>
             </div>
           </Col>
 

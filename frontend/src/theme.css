@@ -32,11 +32,14 @@ body {
   border-bottom: 1px solid var(--ft-border);
 }
 
-.fintrack-logo {
+.fintrack-logo,
+.fintrack-logo:hover,
+.fintrack-logo:focus {
   font-size: 1.65rem;
   font-weight: 700;
   letter-spacing: -1.2px;
   color: var(--ft-white);
+  text-decoration: none;
 }
 
 .fintrack-logo span {

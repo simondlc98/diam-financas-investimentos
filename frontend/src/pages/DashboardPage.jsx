@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Alert,
   Badge,
@@ -63,7 +64,7 @@ function DashboardPage({ user, onLogout }) {
     <div className="min-vh-100">
       <Navbar className="fintrack-header py-3">
         <Container className="d-flex justify-content-between align-items-center">
-          <NavbarBrand tag="span" className="fintrack-logo mb-0">
+          <NavbarBrand tag={Link} to="/dashboard" className="fintrack-logo mb-0">
             Fin<span>Track</span>
           </NavbarBrand>
           <div className="d-flex align-items-center gap-3">

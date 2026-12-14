@@ -69,9 +69,10 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route
           path="*"
-          element={<Navigate to={user ? '/dashboard' : '/login'} replace />}
+          element={<Navigate to="/dashboard" replace />}
         />
       </Routes>
     </BrowserRouter>
