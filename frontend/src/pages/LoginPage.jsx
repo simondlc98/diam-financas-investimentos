@@ -69,14 +69,14 @@ function LoginPage({ onAuthenticated }) {
         <Row className="w-100 g-4 align-items-stretch justify-content-center">
           <Col lg="6" className="d-none d-lg-flex">
             <div className="fintrack-visual-panel p-5 d-flex flex-column justify-content-center w-100">
-              <div className="fintrack-label mb-3">GESTÃO FINANCEIRA</div>
+              <div className="fintrack-label mb-3">PORTFÓLIO DE ATIVOS</div>
               <h1 className="fintrack-headline mb-4">
-                Controla as tuas <span className="fintrack-green">finanças</span>{' '}
+                Acompanha os teus <span className="fintrack-green">ativos</span>{' '}
                 num só lugar.
               </h1>
               <p className="fintrack-muted mb-0">
-                Acompanha receitas, despesas e investimentos de forma simples e
-                organizada.
+                Faz o tracking das tuas ações, criptomoedas e outros ativos de
+                forma simples e organizada.
               </p>
             </div>
           </Col>
@@ -117,7 +117,7 @@ function LoginPage({ onAuthenticated }) {
                 </h4>
                 <p className="fintrack-muted small mb-4">
                   {mode === 'login'
-                    ? 'Acede ao teu dashboard financeiro pessoal.'
+                    ? 'Acede ao teu portfólio de ações, criptos e ativos.'
                     : 'Regista-te para começar a acompanhar o teu portfólio.'}
                 </p>
 
@@ -128,8 +128,8 @@ function LoginPage({ onAuthenticated }) {
                 )}
 
                 <Form onSubmit={handleSubmit}>
-                  <FormGroup>
-                    <Label for="username" className="small fintrack-muted">
+                  <FormGroup className="mb-3">
+                    <Label for="username" className="small fintrack-muted mb-2">
                       Utilizador
                     </Label>
                     <Input
@@ -145,8 +145,8 @@ function LoginPage({ onAuthenticated }) {
                   </FormGroup>
 
                   {mode === 'register' && (
-                    <FormGroup>
-                      <Label for="email" className="small fintrack-muted">
+                    <FormGroup className="mb-3">
+                      <Label for="email" className="small fintrack-muted mb-2">
                         Email (opcional)
                       </Label>
                       <Input
@@ -161,8 +161,8 @@ function LoginPage({ onAuthenticated }) {
                     </FormGroup>
                   )}
 
-                  <FormGroup>
-                    <Label for="password" className="small fintrack-muted">
+                  <FormGroup className="mb-3">
+                    <Label for="password" className="small fintrack-muted mb-2">
                       Palavra-passe
                     </Label>
                     <Input
@@ -185,7 +185,7 @@ function LoginPage({ onAuthenticated }) {
                   <Button
                     type="submit"
                     block
-                    className="fintrack-btn-primary mt-3"
+                    className="fintrack-btn-primary mt-4"
                     disabled={submitting}
                   >
                     {submitting ? (

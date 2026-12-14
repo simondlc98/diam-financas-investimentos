@@ -18,9 +18,9 @@ import {
 import { getDashboard } from '../api/auth'
 
 const ENTRY_TYPE_LABELS = {
-  income: { text: 'Receita', color: 'success' },
-  expense: { text: 'Despesa', color: 'danger' },
-  investment: { text: 'Investimento', color: 'primary' },
+  stock: { text: 'Ações', color: 'success' },
+  crypto: { text: 'Cripto', color: 'warning' },
+  other: { text: 'Outros Ativos', color: 'primary' },
 }
 
 function DashboardPage({ user, onLogout }) {
@@ -53,10 +53,10 @@ function DashboardPage({ user, onLogout }) {
   }
 
   const summary = dashboard?.summary || {
-    balance: '0.00',
-    income: '0.00',
-    expenses: '0.00',
-    investments: '0.00',
+    total_value: '0.00',
+    stocks: '0.00',
+    crypto: '0.00',
+    other: '0.00',
   }
   const transactions = dashboard?.recent_transactions || []
 
@@ -87,10 +87,10 @@ function DashboardPage({ user, onLogout }) {
       <Container className="py-4">
         <div className="d-flex justify-content-between align-items-center mb-4">
           <div>
-            <div className="fintrack-label mb-1">DASHBOARD PESSOAL</div>
+            <div className="fintrack-label mb-1">PORTFÓLIO DE ATIVOS</div>
             <h2 className="mb-1">Olá, {user.username}</h2>
             <p className="fintrack-muted small mb-0">
-              Resumo financeiro privado (apenas os teus dados)
+              Tracking privado de ações, criptos e outros ativos
             </p>
           </div>
           <Badge pill className="fintrack-badge-mockup px-3 py-2">
@@ -110,17 +110,17 @@ function DashboardPage({ user, onLogout }) {
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="fintrack-muted small">Saldo Disponível</div>
-                    <h3 className="mt-2 mb-0">{summary.balance} €</h3>
+                    <div className="fintrack-muted small">Valor Total</div>
+                    <h3 className="mt-2 mb-0">{summary.total_value} €</h3>
                   </CardBody>
                 </Card>
               </Col>
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="fintrack-muted small">Receitas</div>
+                    <div className="fintrack-muted small">Ações</div>
                     <h3 className="mt-2 mb-0 fintrack-green">
-                      +{summary.income} €
+                      {summary.stocks} €
                     </h3>
                   </CardBody>
                 </Card>
@@ -128,9 +128,9 @@ function DashboardPage({ user, onLogout }) {
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="fintrack-muted small">Despesas</div>
-                    <h3 className="mt-2 mb-0 fintrack-red">
-                      -{summary.expenses} €
+                    <div className="fintrack-muted small">Cripto</div>
+                    <h3 className="mt-2 mb-0" style={{ color: 'var(--ft-yellow)' }}>
+                      {summary.crypto} €
                     </h3>
                   </CardBody>
                 </Card>
@@ -138,9 +138,9 @@ function DashboardPage({ user, onLogout }) {
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
                   <CardBody>
-                    <div className="fintrack-muted small">Investimentos</div>
+                    <div className="fintrack-muted small">Outros Ativos</div>
                     <h3 className="mt-2 mb-0 fintrack-blue">
-                      {summary.investments} €
+                      {summary.other} €
                     </h3>
                   </CardBody>
                 </Card>
@@ -149,18 +149,18 @@ function DashboardPage({ user, onLogout }) {
 
             <Card className="fintrack-card">
               <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                Movimentos recentes
+                Ativos recentes
               </CardHeader>
               <CardBody className="p-0">
                 {transactions.length === 0 ? (
                   <div className="p-4 text-center fintrack-muted">
-                    Ainda não tens movimentos registados na tua conta.
+                    Ainda não tens ações, criptos ou ativos registados na tua conta.
                   </div>
                 ) : (
                   <Table responsive hover className="fintrack-table mb-0">
                     <thead>
                       <tr>
-                        <th>Descrição</th>
+                        <th>Ativo</th>
                         <th>Categoria</th>
                         <th>Tipo</th>
                         <th>Data</th>
