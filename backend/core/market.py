@@ -104,13 +104,15 @@ def fetch_ticker_info(raw_ticker):
         return None
 
 
-def to_tradingview_symbol(raw_ticker):
-    """Map a Yahoo Finance ticker to a TradingView widget symbol."""
+def to_tradingview_symbol(raw_ticker, asset_type=None):
+    """Map a Yahoo Finance ticker to a TradingView widget symbol (Coinbase for crypto)."""
     symbol = (raw_ticker or "").strip().upper()
-    if symbol.endswith("-USD"):
-        return f"CRYPTO:{symbol.replace('-USD', 'USD')}"
-    if symbol.endswith("-EUR"):
-        return f"CRYPTO:{symbol.replace('-EUR', 'EUR')}"
+    is_crypto = asset_type == "crypto" or symbol.endswith(("-USD", "-EUR", "-GBP"))
+    if is_crypto:
+        clean = symbol.replace("-", "")
+        if not clean.endswith(("USD", "EUR", "GBP", "USDT")):
+            clean = f"{clean}USD"
+        return f"COINBASE:{clean}"
     if symbol.endswith(".DE"):
         return f"XETR:{symbol[:-3]}"
     if symbol.endswith(".LS"):

@@ -286,7 +286,7 @@ def asset_detail_view(request, slug):
             "profit_loss_pct": f"{pnl_pct:.2f}",
             "saved_market_data": saved_snapshot,
             "live_market_data": live_quote,
-            "tradingview_symbol": to_tradingview_symbol(asset.ticker),
+            "tradingview_symbol": to_tradingview_symbol(asset.ticker, asset.asset_type),
         }
     )
     return Response(data)

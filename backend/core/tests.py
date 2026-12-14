@@ -183,7 +183,7 @@ class OnboardingAndDashboardTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_b.key}")
         res_b = self.client.get(reverse("asset-detail", kwargs={"slug": asset_b.slug}))
         self.assertEqual(res_b.status_code, status.HTTP_200_OK)
-        self.assertEqual(res_b.data["tradingview_symbol"], "CRYPTO:BTCUSD")
+        self.assertEqual(res_b.data["tradingview_symbol"], "COINBASE:BTCUSD")
         self.assertEqual(res_b.data["saved_market_data"]["current_price"], 55000.0)
         self.assertEqual(res_b.data["live_market_data"]["current_price"], 60000.0)
 
