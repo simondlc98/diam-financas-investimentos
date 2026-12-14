@@ -75,6 +75,10 @@ export function getMe() {
   return request('/auth/me/')
 }
 
+export function getDashboard() {
+  return request('/dashboard/')
+}
+
 export function logout() {
   return request('/auth/logout/', {
     method: 'POST',
