@@ -13,23 +13,44 @@ export function setStoredToken(token) {
 }
 
 function extractErrorMessage(data) {
-  if (!data || typeof data !== 'object') {
+  if (!data) {
     return 'Ocorreu um erro inesperado.'
   }
-  if (typeof data.detail === 'string') {
-    return data.detail
+  if (typeof data === 'string') {
+    return data
   }
-  if (Array.isArray(data.non_field_errors) && data.non_field_errors.length > 0) {
-    return data.non_field_errors[0]
-  }
-  const firstKey = Object.keys(data)[0]
-  if (firstKey) {
-    const value = data[firstKey]
-    if (Array.isArray(value) && value.length > 0) {
-      return `${firstKey}: ${value[0]}`
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const msg = extractErrorMessage(item)
+      if (msg && msg !== 'Não foi possível concluir o pedido.') {
+        return msg
+      }
     }
-    if (typeof value === 'string') {
-      return value
+    return 'Não foi possível concluir o pedido.'
+  }
+  if (typeof data === 'object') {
+    if (typeof data.detail === 'string') {
+      return data.detail
+    }
+    if (Array.isArray(data.non_field_errors) && data.non_field_errors.length > 0) {
+      return String(data.non_field_errors[0])
+    }
+    for (const key of Object.keys(data)) {
+      const val = data[key]
+      if (typeof val === 'string') {
+        return `${key}: ${val}`
+      }
+      if (Array.isArray(val) && val.length > 0) {
+        const nested = extractErrorMessage(val)
+        if (nested && nested !== 'Não foi possível concluir o pedido.') {
+          return nested
+        }
+      } else if (val && typeof val === 'object') {
+        const nested = extractErrorMessage(val)
+        if (nested && nested !== 'Não foi possível concluir o pedido.') {
+          return nested
+        }
+      }
     }
   }
   return 'Não foi possível concluir o pedido.'
