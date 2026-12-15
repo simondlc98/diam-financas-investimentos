@@ -1,122 +1,147 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Container, Spinner } from 'reactstrap'
+import { formatTicker, getMe, logout } from './api/auth'
+import DashboardPage from './pages/DashboardPage'
+import LoginPage from './pages/LoginPage'
+
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
+const AssetDetailPage = lazy(() => import('./pages/AssetDetailPage'))
+
+function ProtectedRoute({ user, requireOnboardingCompleted, children }) {
+  if (!user) {
+    return <Navigate to="/login" replace />
+  }
+  if (requireOnboardingCompleted && !user.onboarding_completed) {
+    return <Navigate to="/onboarding" replace />
+  }
+  return children
+}
+
+function PageLoader() {
+  return (
+    <Container className="min-vh-100 d-flex align-items-center justify-content-center">
+      <Spinner color="primary" />
+    </Container>
+  )
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [user, setUser] = useState(null)
+  const [watchlistSymbols, setWatchlistSymbols] = useState(null)
+  const [checkingSession, setCheckingSession] = useState(true)
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setUser(null)
+      setWatchlistSymbols(null)
+    }
+    window.addEventListener('auth:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
+  }, [])
+
+  useEffect(() => {
+    localStorage.removeItem('auth_token')
+    getMe()
+      .then((profile) => setUser(profile))
+      .catch(() => setUser(null))
+      .finally(() => setCheckingSession(false))
+  }, [])
+
+  const handleWatchlistChange = useCallback((items, alreadyFormatted = false) => {
+    if (alreadyFormatted) {
+      setWatchlistSymbols(items || [])
+      return
+    }
+    setWatchlistSymbols(
+      (items || []).map((item) => ({
+        proName: item.tradingview_symbol || item.ticker,
+        title: formatTicker(item.ticker),
+      })),
+    )
+  }, [])
+
+  async function handleLogout() {
+    try {
+      await logout()
+    } catch {
+      // Clear local session even if cookie was already invalidated on the server
+    } finally {
+      setUser(null)
+      setWatchlistSymbols(null)
+    }
+  }
+
+  if (checkingSession) {
+    return <PageLoader />
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <div></div>
-      <section id="spacer"></section>
-    </>
+    <BrowserRouter>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              user ? (
+                <Navigate
+                  to={user.onboarding_completed ? '/dashboard' : '/onboarding'}
+                  replace
+                />
+              ) : (
+                <LoginPage onAuthenticated={setUser} />
+              )
+            }
+          />
+          <Route
+            path="/onboarding"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted={false}>
+                {user?.onboarding_completed ? (
+                  <Navigate to="/dashboard" replace />
+                ) : (
+                  <OnboardingPage
+                    user={user}
+                    onCompleted={setUser}
+                    onLogout={handleLogout}
+                  />
+                )}
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <DashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ativos/:slug"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <AssetDetailPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
   )
 }
 
