@@ -52,6 +52,22 @@ export function TradingViewSymbolInfo({ symbol }) {
   )
 }
 
+export function TradingViewSingleTicker({ symbol }) {
+  return (
+    <TradingViewWidget
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js"
+      height={120}
+      config={{
+        symbol,
+        width: '100%',
+        isTransparent: true,
+        colorTheme: 'dark',
+        locale: 'pt',
+      }}
+    />
+  )
+}
+
 export function TradingViewAdvancedChart({ symbol }) {
   return (
     <TradingViewWidget

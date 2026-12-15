@@ -13,9 +13,9 @@ import {
   NavbarBrand,
   Row,
   Spinner,
-  Table,
 } from 'reactstrap'
 import { getDashboard } from '../api/auth'
+import { TradingViewSingleTicker } from '../components/TradingViewWidget'
 
 const ASSET_TYPE_LABELS = {
   stock: { text: 'Ações', color: 'success' },
@@ -100,7 +100,7 @@ function DashboardPage({ user, onLogout }) {
             <div className="fintrack-label mb-1">PORTFÓLIO DE ATIVOS</div>
             <h2 className="mb-1">Olá, {user.username}</h2>
             <p className="fintrack-muted small mb-0">
-              Tracking privado de ações, criptos e outros ativos (dados via Yahoo Finance)
+              Tracking privado de ações, criptos e outros ativos
             </p>
           </div>
           <Badge pill className="fintrack-badge-mockup px-3 py-2">
@@ -117,7 +117,10 @@ function DashboardPage({ user, onLogout }) {
         ) : (
           <>
             {dashboard?.decision_insight && (
-              <Card className="fintrack-card mb-4" style={{ borderColor: 'rgba(181, 248, 107, 0.35)' }}>
+              <Card
+                className="fintrack-card mb-4"
+                style={{ borderColor: 'rgba(181, 248, 107, 0.35)' }}
+              >
                 <CardBody className="py-3">
                   <div className="fintrack-label mb-1">APOIO À DECISÃO</div>
                   <div className="small">{dashboard.decision_insight}</div>
@@ -141,11 +144,19 @@ function DashboardPage({ user, onLogout }) {
                 <Card className="fintrack-card h-100">
                   <CardBody>
                     <div className="fintrack-muted small">Lucro / Prejuízo</div>
-                    <h3 className={`mt-2 mb-0 ${pnlPositive ? 'fintrack-green' : 'fintrack-red'}`}>
+                    <h3
+                      className={`mt-2 mb-0 ${
+                        pnlPositive ? 'fintrack-green' : 'fintrack-red'
+                      }`}
+                    >
                       {pnlPositive ? '+' : ''}
                       {summary.profit_loss}
                     </h3>
-                    <div className={`small mt-1 ${pnlPositive ? 'fintrack-green' : 'fintrack-red'}`}>
+                    <div
+                      className={`small mt-1 ${
+                        pnlPositive ? 'fintrack-green' : 'fintrack-red'
+                      }`}
+                    >
                       {pnlPositive ? '+' : ''}
                       {summary.profit_loss_pct}%
                     </div>
@@ -172,90 +183,76 @@ function DashboardPage({ user, onLogout }) {
               </Col>
             </Row>
 
-            <Card className="fintrack-card">
-              <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                Portfólio de ativos
-              </CardHeader>
-              <CardBody className="p-0">
-                {assets.length === 0 ? (
-                  <div className="p-4 text-center fintrack-muted">
-                    Ainda não tens ações, criptos ou ativos registados na tua conta.
-                  </div>
-                ) : (
-                  <Table responsive hover className="fintrack-table mb-0">
-                    <thead>
-                      <tr>
-                        <th>Ativo</th>
-                        <th>Tipo</th>
-                        <th>Qtd</th>
-                        <th>Compra</th>
-                        <th>Atual (yfinance)</th>
-                        <th>P/E · Setor</th>
-                        <th className="text-end">P&amp;L</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {assets.map((item) => {
-                        const badge = ASSET_TYPE_LABELS[item.asset_type] || {
-                          text: item.asset_type,
-                          color: 'secondary',
-                        }
-                        const itemPnlPositive = Number(item.profit_loss) >= 0
-                        return (
-                          <tr key={item.id}>
-                            <td>
-                              <Link
-                                to={`/ativos/${item.slug}`}
-                                className="fw-bold fintrack-green text-decoration-none"
-                              >
-                                {item.ticker}
-                              </Link>
-                              <div className="fintrack-muted small">{item.name}</div>
-                            </td>
-                            <td>
-                              <Badge color={badge.color}>{badge.text}</Badge>
-                            </td>
-                            <td>{Number(item.quantity)}</td>
-                            <td>{Number(item.purchase_price).toFixed(2)}</td>
-                            <td>
-                              <div>{Number(item.current_price).toFixed(2)}</div>
-                              {item.market?.day_change_pct !== null &&
-                                item.market?.day_change_pct !== undefined && (
-                                  <div
-                                    className={`small ${
-                                      item.market.day_change_pct >= 0
-                                        ? 'fintrack-green'
-                                        : 'fintrack-red'
-                                    }`}
-                                  >
-                                    Dia: {item.market.day_change_pct >= 0 ? '+' : ''}
-                                    {item.market.day_change_pct}%
-                                  </div>
-                                )}
-                            </td>
-                            <td className="fintrack-muted small">
-                              {item.market?.pe_ratio
-                                ? `P/E ${item.market.pe_ratio.toFixed(1)}`
-                                : 'P/E N/D'}{' '}
-                              · {item.market?.sector || 'N/D'}
-                            </td>
-                            <td
-                              className={`text-end fw-semibold ${
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="mb-0">Portfólio de ativos</h5>
+              <span className="fintrack-muted small">
+                Cotações em tempo real via TradingView
+              </span>
+            </div>
+
+            {assets.length === 0 ? (
+              <Card className="fintrack-card">
+                <CardBody className="p-4 text-center fintrack-muted">
+                  Ainda não tens ações, criptos ou ativos registados na tua conta.
+                </CardBody>
+              </Card>
+            ) : (
+              <Row className="g-3">
+                {assets.map((item) => {
+                  const badge = ASSET_TYPE_LABELS[item.asset_type] || {
+                    text: item.asset_type,
+                    color: 'secondary',
+                  }
+                  const itemPnlPositive = Number(item.profit_loss) >= 0
+                  return (
+                    <Col xs="12" md="6" xl="4" key={item.id}>
+                      <Card className="fintrack-card h-100">
+                        <CardHeader className="bg-transparent border-bottom py-3 d-flex justify-content-between align-items-center">
+                          <div className="d-flex align-items-center gap-2">
+                            <Link
+                              to={`/ativos/${item.slug}`}
+                              className="fw-bold fintrack-green text-decoration-none"
+                            >
+                              {item.ticker}
+                            </Link>
+                            <Badge color={badge.color}>{badge.text}</Badge>
+                          </div>
+                          <Link
+                            to={`/ativos/${item.slug}`}
+                            className="fintrack-muted small text-decoration-none"
+                          >
+                            Ver detalhe →
+                          </Link>
+                        </CardHeader>
+                        <CardBody className="p-3 d-flex flex-column justify-content-between">
+                          <div className="mb-2">
+                            <TradingViewSingleTicker
+                              symbol={item.tradingview_symbol || item.ticker}
+                            />
+                          </div>
+                          <div className="border-top pt-2 mt-2 d-flex justify-content-between align-items-center small">
+                            <span className="fintrack-muted">
+                              Qtd: <strong className="text-white">{Number(item.quantity)}</strong>
+                            </span>
+                            <span className="fintrack-muted">
+                              Investido: <strong className="text-white">{item.invested_value}</strong>
+                            </span>
+                            <span
+                              className={`fw-semibold ${
                                 itemPnlPositive ? 'fintrack-green' : 'fintrack-red'
                               }`}
                             >
                               {itemPnlPositive ? '+' : ''}
-                              {item.profit_loss} ({itemPnlPositive ? '+' : ''}
-                              {item.profit_loss_pct}%)
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </Table>
-                )}
-              </CardBody>
-            </Card>
+                              {item.profit_loss_pct}%
+                            </span>
+                          </div>
+                        </CardBody>
+                      </Card>
+                    </Col>
+                  )
+                })}
+              </Row>
+            )}
           </>
         )}
       </Container>
