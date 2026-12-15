@@ -210,21 +210,29 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                   <Table responsive hover className="fintrack-table mb-0">
                     <thead>
                       <tr>
-                        <th>#</th>
+                        <th>Operação</th>
+                        <th>Data</th>
                         <th>Quantidade</th>
-                        <th>Preço Compra</th>
-                        <th>Investido</th>
-                        <th>Valor Atual</th>
+                        <th>Preço Unitário</th>
+                        <th>Valor</th>
                         <th>Notas</th>
                         <th className="text-end">P&amp;L</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(asset.purchases || []).map((p, idx) => {
+                      {(asset.purchases || []).map((p) => {
                         const pPositive = Number(p.profit_loss) >= 0
+                        const isSell = p.operation_type === 'sell'
                         return (
                           <tr key={p.id}>
-                            <td className="fintrack-muted">{idx + 1}</td>
+                            <td>
+                              <Badge color={isSell ? 'warning' : 'success'}>
+                                {isSell ? 'Venda' : 'Compra'}
+                              </Badge>
+                            </td>
+                            <td className="fintrack-muted small">
+                              {p.executed_at || '—'}
+                            </td>
                             <td>{formatQuantity(p.quantity)}</td>
                             <td>
                               {formatNumber(p.purchase_price)} {asset.currency || ''}
@@ -232,20 +240,21 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                             <td>
                               {formatNumber(p.invested_value)} {asset.currency || ''}
                             </td>
-                            <td>
-                              {formatNumber(p.current_value)} {asset.currency || ''}
-                            </td>
                             <td className="fintrack-muted small">
                               {p.notes || '—'}
                             </td>
                             <td
                               className={`text-end fw-semibold ${
-                                pPositive ? 'fintrack-green' : 'fintrack-red'
+                                isSell
+                                  ? 'fintrack-muted'
+                                  : pPositive
+                                    ? 'fintrack-green'
+                                    : 'fintrack-red'
                               }`}
                             >
-                              {pPositive ? '+' : ''}
-                              {formatNumber(p.profit_loss)} ({pPositive ? '+' : ''}
-                              {formatNumber(p.profit_loss_pct)}%)
+                              {isSell
+                                ? '—'
+                                : `${pPositive ? '+' : ''}${formatNumber(p.profit_loss)} (${pPositive ? '+' : ''}${formatNumber(p.profit_loss_pct)}%)`}
                             </td>
                           </tr>
                         )

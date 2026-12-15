@@ -58,8 +58,10 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
   const [ticker, setTicker] = useState('')
   const [assetName, setAssetName] = useState('')
   const [assetType, setAssetType] = useState('stock')
+  const [operationType, setOperationType] = useState('buy')
   const [quantity, setQuantity] = useState('')
   const [purchasePrice, setPurchasePrice] = useState('')
+  const [executedAt, setExecutedAt] = useState('')
   const [notes, setNotes] = useState('')
   const [quote, setQuote] = useState(null)
   const [loadingQuote, setLoadingQuote] = useState(false)
@@ -157,15 +159,19 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
         ticker: ticker.trim().toUpperCase(),
         name: assetName.trim(),
         asset_type: assetType,
+        operation_type: operationType,
         quantity,
         purchase_price: purchasePrice,
+        executed_at: executedAt || null,
         notes: notes.trim(),
       })
       setTicker('')
       setAssetName('')
       setAssetType('stock')
+      setOperationType('buy')
       setQuantity('')
       setPurchasePrice('')
+      setExecutedAt('')
       setNotes('')
       setQuote(null)
       closeAddModal()
@@ -481,7 +487,24 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
             </FormGroup>
 
             <Row className="g-3">
-              <Col md="4">
+              <Col md="3">
+                <FormGroup className="mb-3">
+                  <Label for="newOpType" className="small fintrack-muted mb-2">
+                    Operação
+                  </Label>
+                  <Input
+                    id="newOpType"
+                    type="select"
+                    className="fintrack-input"
+                    value={operationType}
+                    onChange={(e) => setOperationType(e.target.value)}
+                  >
+                    <option value="buy">Compra</option>
+                    <option value="sell">Venda</option>
+                  </Input>
+                </FormGroup>
+              </Col>
+              <Col md="3">
                 <FormGroup className="mb-3">
                   <Label for="newAssetType" className="small fintrack-muted mb-2">
                     Tipo
@@ -499,7 +522,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                   </Input>
                 </FormGroup>
               </Col>
-              <Col md="4">
+              <Col md="3">
                 <FormGroup className="mb-3">
                   <Label for="newAssetQty" className="small fintrack-muted mb-2">
                     Quantidade
@@ -516,10 +539,10 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                   />
                 </FormGroup>
               </Col>
-              <Col md="4">
+              <Col md="3">
                 <FormGroup className="mb-3">
                   <Label for="newAssetPrice" className="small fintrack-muted mb-2">
-                    Preço de compra
+                    Preço unitário
                   </Label>
                   <Input
                     id="newAssetPrice"
@@ -535,18 +558,36 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
               </Col>
             </Row>
 
-            <FormGroup className="mb-4">
-              <Label for="newAssetNotes" className="small fintrack-muted mb-2">
-                Notas (opcional)
-              </Label>
-              <Input
-                id="newAssetNotes"
-                className="fintrack-input"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ex: Reforço de posição"
-              />
-            </FormGroup>
+            <Row className="g-3">
+              <Col md="4">
+                <FormGroup className="mb-4">
+                  <Label for="newOpDate" className="small fintrack-muted mb-2">
+                    Data (opcional)
+                  </Label>
+                  <Input
+                    id="newOpDate"
+                    type="date"
+                    className="fintrack-input"
+                    value={executedAt}
+                    onChange={(e) => setExecutedAt(e.target.value)}
+                  />
+                </FormGroup>
+              </Col>
+              <Col md="8">
+                <FormGroup className="mb-4">
+                  <Label for="newAssetNotes" className="small fintrack-muted mb-2">
+                    Notas (opcional)
+                  </Label>
+                  <Input
+                    id="newAssetNotes"
+                    className="fintrack-input"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Ex: Reforço de posição"
+                  />
+                </FormGroup>
+              </Col>
+            </Row>
 
             <div className="d-flex justify-content-end gap-2">
               <Button
