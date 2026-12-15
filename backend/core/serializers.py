@@ -72,6 +72,7 @@ class PortfolioAssetSerializer(serializers.ModelSerializer):
             "id",
             "slug",
             "ticker",
+            "tradingview_symbol",
             "name",
             "asset_type",
             "quantity",

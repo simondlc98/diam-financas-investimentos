@@ -233,7 +233,8 @@ def dashboard_view(request):
                 "current_value": f"{current_value:.2f}",
                 "profit_loss": f"{pnl:.2f}",
                 "profit_loss_pct": f"{pnl_pct:.2f}",
-                "tradingview_symbol": to_tradingview_symbol(asset.ticker, asset.asset_type),
+                "tradingview_symbol": asset.tradingview_symbol
+                or to_tradingview_symbol(asset.ticker, asset.asset_type),
                 "market": quote,
             }
         )
@@ -348,7 +349,8 @@ def asset_detail_view(request, slug):
             "profit_loss_pct": f"{pnl_pct:.2f}",
             "currency": (live_quote or saved_snapshot).get("currency") or "USD",
             "last_synced_date": last_synced_date,
-            "tradingview_symbol": to_tradingview_symbol(asset.ticker, asset.asset_type),
+            "tradingview_symbol": asset.tradingview_symbol
+            or to_tradingview_symbol(asset.ticker, asset.asset_type),
             "purchases": purchases,
         }
     )

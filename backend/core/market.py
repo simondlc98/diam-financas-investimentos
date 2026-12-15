@@ -4,7 +4,12 @@ import yfinance as yf
 from django.db import transaction
 from django.utils import timezone
 
-from .models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
+from .models import (
+    PortfolioAsset,
+    StockDailyHistory,
+    StockSyncMetadata,
+    to_tradingview_symbol,
+)
 
 SUGGESTED_ASSETS = [
     {
@@ -108,22 +113,6 @@ def fetch_ticker_info(raw_ticker):
         }
     except Exception:
         return None
-
-
-def to_tradingview_symbol(raw_ticker, asset_type=None):
-    """Map a Yahoo Finance ticker to a TradingView widget symbol (Coinbase for crypto)."""
-    symbol = (raw_ticker or "").strip().upper()
-    is_crypto = asset_type == "crypto" or symbol.endswith(("-USD", "-EUR", "-GBP"))
-    if is_crypto:
-        clean = symbol.replace("-", "")
-        if not clean.endswith(("USD", "EUR", "GBP", "USDT")):
-            clean = f"{clean}USD"
-        return f"COINBASE:{clean}"
-    if symbol.endswith(".DE"):
-        return f"XETR:{symbol[:-3]}"
-    if symbol.endswith(".LS"):
-        return f"EURONEXT:{symbol[:-3]}"
-    return symbol
 
 
 def _to_decimal(value, default="0.0000"):

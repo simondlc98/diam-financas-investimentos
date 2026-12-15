@@ -3,6 +3,22 @@ from django.db import models
 from django.utils.text import slugify
 
 
+def to_tradingview_symbol(raw_ticker, asset_type=None):
+    """Map a Yahoo Finance ticker to a TradingView widget symbol (Coinbase for crypto)."""
+    symbol = (raw_ticker or "").strip().upper()
+    is_crypto = asset_type == "crypto" or symbol.endswith(("-USD", "-EUR", "-GBP"))
+    if is_crypto:
+        clean = symbol.replace("-", "")
+        if not clean.endswith(("USD", "EUR", "GBP", "USDT")):
+            clean = f"{clean}USD"
+        return f"COINBASE:{clean}"
+    if symbol.endswith(".DE"):
+        return f"XETR:{symbol[:-3]}"
+    if symbol.endswith(".LS"):
+        return f"EURONEXT:{symbol[:-3]}"
+    return symbol
+
+
 class UserProfile(models.Model):
     class RiskProfile(models.TextChoices):
         CONSERVATIVE = "conservative", "Conservador"
@@ -39,6 +55,7 @@ class PortfolioAsset(models.Model):
     )
     ticker = models.CharField(max_length=20)
     slug = models.SlugField(max_length=50, blank=True)
+    tradingview_symbol = models.CharField(max_length=40, blank=True, default="")
     name = models.CharField(max_length=120)
     asset_type = models.CharField(
         max_length=20,
@@ -68,6 +85,10 @@ class PortfolioAsset(models.Model):
                 candidate = f"{base}-{counter}"
                 counter += 1
             self.slug = candidate
+        if not self.tradingview_symbol:
+            self.tradingview_symbol = to_tradingview_symbol(
+                self.ticker, self.asset_type
+            )
         super().save(*args, **kwargs)
 
     def __str__(self):
