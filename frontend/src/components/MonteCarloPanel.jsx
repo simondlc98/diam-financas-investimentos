@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  Alert,
   Badge,
   Card,
   CardBody,
@@ -8,7 +7,6 @@ import {
   Col,
   Progress,
   Row,
-  Spinner,
   Table,
 } from 'reactstrap'
 import { getPortfolioOptimization } from '../api/auth'
@@ -44,42 +42,21 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
     }
   }, [riskProfile, assetCount])
 
+  if (loading || error || !data?.available) {
+    return null
+  }
+
   return (
     <Card className="fintrack-card mt-4">
-      <CardHeader className="bg-transparent border-bottom px-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          <div className="fintrack-label mb-1">OTIMIZAÇÃO MONTE CARLO (AÇÕES)</div>
-          <div className="fw-semibold">
-            {data?.available
-              ? data.risk_label
-              : 'Otimização de portfólio por perfil de risco'}
-          </div>
-        </div>
-        {data && !data.available && (
-          <Badge color="secondary" pill>
-            Indisponível ({data.user_stock_count}/2 ações)
-          </Badge>
-        )}
+      <CardHeader className="bg-transparent border-bottom px-4 py-3">
+        <div className="fintrack-label mb-1">OTIMIZAÇÃO MONTE CARLO (AÇÕES)</div>
+        <div className="fw-semibold">{data.risk_label}</div>
       </CardHeader>
 
       <CardBody className="px-4 py-4">
-        {error && <Alert color="warning" className="py-2 small">{error}</Alert>}
-
-        {loading ? (
-          <div className="text-center py-4">
-            <Spinner className="fintrack-green" />
-            <div className="fintrack-muted small mt-2">
-              A correr simulação de Monte Carlo (3000 portfólios + t-Student)...
-            </div>
-          </div>
-        ) : data && !data.available ? (
-          <div className="fintrack-muted small">{data.detail}</div>
-        ) : (
-          data?.available && (
-            <>
-              <div className="fintrack-muted small mb-3">
-                Baseado nas tuas {data.tickers_count} ações em portfólio ({data.num_portfolios} simulações).
-              </div>
+        <div className="fintrack-muted small mb-3">
+          Baseado nas tuas {data.tickers_count} ações em portfólio ({data.num_portfolios} simulações).
+        </div>
 
               <Row className="g-3 mb-4">
                 <Col xs="12" md="4">
@@ -194,9 +171,6 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                   </CardBody>
                 </Card>
               )}
-            </>
-          )
-        )}
       </CardBody>
     </Card>
   )
