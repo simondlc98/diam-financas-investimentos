@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CardBody,
+  CardFooter,
   CardHeader,
   Col,
   Container,
@@ -94,7 +95,7 @@ function DashboardPage({ user, onLogout }) {
         </Container>
       </Navbar>
 
-      <Container className="py-4">
+      <Container className="py-4 px-3 px-md-4">
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
           <div>
             <div className="fintrack-label mb-1">PORTFÓLIO DE ATIVOS</div>
@@ -121,17 +122,17 @@ function DashboardPage({ user, onLogout }) {
                 className="fintrack-card mb-4"
                 style={{ borderColor: 'rgba(181, 248, 107, 0.35)' }}
               >
-                <CardBody className="py-3">
+                <CardBody className="px-4 py-3">
                   <div className="fintrack-label mb-1">APOIO À DECISÃO</div>
                   <div className="small">{dashboard.decision_insight}</div>
                 </CardBody>
               </Card>
             )}
 
-            <Row className="g-3 mb-4">
+            <Row className="g-4 mb-4">
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
-                  <CardBody>
+                  <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Valor Atual</div>
                     <h3 className="mt-2 mb-0">{summary.total_value}</h3>
                     <div className="fintrack-muted small mt-1">
@@ -142,7 +143,7 @@ function DashboardPage({ user, onLogout }) {
               </Col>
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
-                  <CardBody>
+                  <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Lucro / Prejuízo</div>
                     <h3
                       className={`mt-2 mb-0 ${
@@ -165,7 +166,7 @@ function DashboardPage({ user, onLogout }) {
               </Col>
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
-                  <CardBody>
+                  <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Ações</div>
                     <h3 className="mt-2 mb-0 fintrack-green">{summary.stocks}</h3>
                   </CardBody>
@@ -173,7 +174,7 @@ function DashboardPage({ user, onLogout }) {
               </Col>
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
-                  <CardBody>
+                  <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Cripto &amp; Outros</div>
                     <h3 className="mt-2 mb-0 fintrack-blue">
                       {(Number(summary.crypto) + Number(summary.other)).toFixed(2)}
@@ -183,7 +184,7 @@ function DashboardPage({ user, onLogout }) {
               </Col>
             </Row>
 
-            <div className="d-flex justify-content-between align-items-center mb-3">
+            <div className="d-flex justify-content-between align-items-center mb-3 mt-2">
               <h5 className="mb-0">Portfólio de ativos</h5>
               <span className="fintrack-muted small">
                 Cotações em tempo real via TradingView
@@ -197,7 +198,7 @@ function DashboardPage({ user, onLogout }) {
                 </CardBody>
               </Card>
             ) : (
-              <Row className="g-3">
+              <Row className="g-4">
                 {assets.map((item) => {
                   const badge = ASSET_TYPE_LABELS[item.asset_type] || {
                     text: item.asset_type,
@@ -206,8 +207,8 @@ function DashboardPage({ user, onLogout }) {
                   const itemPnlPositive = Number(item.profit_loss) >= 0
                   return (
                     <Col xs="12" md="6" xl="4" key={item.id}>
-                      <Card className="fintrack-card h-100">
-                        <CardHeader className="bg-transparent border-bottom py-3 d-flex justify-content-between align-items-center">
+                      <Card className="fintrack-card h-100 overflow-hidden">
+                        <CardHeader className="bg-transparent border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
                           <div className="d-flex align-items-center gap-2">
                             <Link
                               to={`/ativos/${item.slug}`}
@@ -224,29 +225,29 @@ function DashboardPage({ user, onLogout }) {
                             Ver detalhe →
                           </Link>
                         </CardHeader>
-                        <CardBody className="p-3 d-flex flex-column justify-content-between">
-                          <div className="mb-2">
+                        <CardBody className="px-2 py-1 d-flex align-items-center">
+                          <div className="w-100">
                             <TradingViewSingleTicker
                               symbol={item.tradingview_symbol || item.ticker}
                             />
                           </div>
-                          <div className="border-top pt-2 mt-2 d-flex justify-content-between align-items-center small">
-                            <span className="fintrack-muted">
-                              Qtd: <strong className="text-white">{Number(item.quantity)}</strong>
-                            </span>
-                            <span className="fintrack-muted">
-                              Investido: <strong className="text-white">{item.invested_value}</strong>
-                            </span>
-                            <span
-                              className={`fw-semibold ${
-                                itemPnlPositive ? 'fintrack-green' : 'fintrack-red'
-                              }`}
-                            >
-                              {itemPnlPositive ? '+' : ''}
-                              {item.profit_loss_pct}%
-                            </span>
-                          </div>
                         </CardBody>
+                        <CardFooter className="bg-transparent border-top px-4 py-3 d-flex justify-content-between align-items-center small">
+                          <span className="fintrack-muted">
+                            Qtd: <strong className="text-white">{Number(item.quantity)}</strong>
+                          </span>
+                          <span className="fintrack-muted">
+                            Investido: <strong className="text-white">{item.invested_value}</strong>
+                          </span>
+                          <span
+                            className={`fw-semibold ${
+                              itemPnlPositive ? 'fintrack-green' : 'fintrack-red'
+                            }`}
+                          >
+                            {itemPnlPositive ? '+' : ''}
+                            {item.profit_loss_pct}%
+                          </span>
+                        </CardFooter>
                       </Card>
                     </Col>
                   )
