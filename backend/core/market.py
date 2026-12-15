@@ -105,6 +105,7 @@ def fetch_ticker_info(raw_ticker):
             "currency": info.get("currency") or "USD",
             "previous_close": round(previous_close, 4) if previous_close else None,
             "day_change_pct": day_change_pct,
+            "exchange": info.get("exchange"),
             "sector": info.get("sector") or info.get("quoteType") or "N/D",
             "market_cap": info.get("marketCap"),
             "pe_ratio": _safe_float(info.get("trailingPE")),

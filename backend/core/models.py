@@ -3,7 +3,25 @@ from django.db import models
 from django.utils.text import slugify
 
 
-def to_tradingview_symbol(raw_ticker, asset_type=None):
+YFINANCE_TO_TV_EXCHANGE = {
+    "NMS": "NASDAQ",
+    "NGM": "NASDAQ",
+    "NCM": "NASDAQ",
+    "NAS": "NASDAQ",
+    "NYQ": "NYSE",
+    "ASE": "AMEX",
+    "PCX": "AMEX",
+    "GER": "XETR",
+    "LIS": "EURONEXT",
+    "PAR": "EURONEXT",
+    "AMS": "EURONEXT",
+    "BRU": "EURONEXT",
+    "LSE": "LSE",
+    "TOR": "TSX",
+}
+
+
+def to_tradingview_symbol(raw_ticker, asset_type=None, exchange=None):
     """Map a Yahoo Finance ticker to a TradingView widget symbol (Coinbase for crypto)."""
     symbol = (raw_ticker or "").strip().upper()
     is_crypto = asset_type == "crypto" or symbol.endswith(("-USD", "-EUR", "-GBP"))
@@ -16,6 +34,15 @@ def to_tradingview_symbol(raw_ticker, asset_type=None):
         return f"XETR:{symbol[:-3]}"
     if symbol.endswith(".LS"):
         return f"EURONEXT:{symbol[:-3]}"
+    if symbol.endswith(".PA"):
+        return f"EURONEXT:{symbol[:-3]}"
+    if symbol.endswith(".AS"):
+        return f"EURONEXT:{symbol[:-3]}"
+    if symbol.endswith(".L"):
+        return f"LSE:{symbol[:-2]}"
+    tv_exchange = YFINANCE_TO_TV_EXCHANGE.get((exchange or "").strip().upper())
+    if tv_exchange and ":" not in symbol:
+        return f"{tv_exchange}:{symbol}"
     return symbol
 
 
@@ -86,8 +113,9 @@ class PortfolioAsset(models.Model):
                 counter += 1
             self.slug = candidate
         if not self.tradingview_symbol:
+            exchange = (self.market_snapshot or {}).get("exchange")
             self.tradingview_symbol = to_tradingview_symbol(
-                self.ticker, self.asset_type
+                self.ticker, self.asset_type, exchange=exchange
             )
         super().save(*args, **kwargs)
 
