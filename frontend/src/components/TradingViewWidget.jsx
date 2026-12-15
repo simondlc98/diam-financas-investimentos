@@ -201,14 +201,14 @@ export function TradingViewMarketOverview({ assets }) {
   return (
     <TradingViewWidget
       scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js"
-      height={520}
+      height={720}
       config={{
         colorTheme: 'dark',
         dateRange: '1M',
         showChart: true,
         locale: 'pt',
         width: '100%',
-        height: 520,
+        height: 720,
         largeChartUrl: '',
         isTransparent: true,
         showSymbolLogo: true,
