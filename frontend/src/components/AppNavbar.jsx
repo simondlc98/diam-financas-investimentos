@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Alert,
@@ -20,7 +20,8 @@ import {
   Spinner,
   UncontrolledDropdown,
 } from 'reactstrap'
-import { updateMe } from '../api/auth'
+import { formatTicker, getDashboard, updateMe } from '../api/auth'
+import { TradingViewTickerTape } from './TradingViewWidget'
 
 const RISK_LABELS = {
   conservative: 'Conservador',
@@ -34,6 +35,29 @@ function AppNavbar({ user, onLogout, onUserUpdated }) {
   const [riskProfile, setRiskProfile] = useState(user.risk_profile || 'moderate')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [tapeSymbols, setTapeSymbols] = useState([])
+
+  useEffect(() => {
+    let active = true
+    const loadWatchlist = () => {
+      getDashboard()
+        .then((data) => {
+          if (!active) return
+          const mapped = (data.assets || []).map((item) => ({
+            proName: item.tradingview_symbol || item.ticker,
+            title: formatTicker(item.ticker),
+          }))
+          setTapeSymbols(mapped)
+        })
+        .catch(() => {})
+    }
+    loadWatchlist()
+    window.addEventListener('portfolio:updated', loadWatchlist)
+    return () => {
+      active = false
+      window.removeEventListener('portfolio:updated', loadWatchlist)
+    }
+  }, [])
 
   function openSettings() {
     setEmail(user.email || '')
@@ -93,6 +117,12 @@ function AppNavbar({ user, onLogout, onUserUpdated }) {
           </UncontrolledDropdown>
         </Container>
       </Navbar>
+
+      {tapeSymbols.length > 0 && (
+        <div className="fintrack-header">
+          <TradingViewTickerTape symbols={tapeSymbols} />
+        </div>
+      )}
 
       <Modal
         isOpen={settingsOpen}

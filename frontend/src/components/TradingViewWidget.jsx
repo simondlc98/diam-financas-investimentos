@@ -225,3 +225,19 @@ export function TradingViewMarketOverview({ assets }) {
     />
   )
 }
+
+export function TradingViewTickerTape({ symbols }) {
+  return (
+    <TradingViewWidget
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js"
+      config={{
+        symbols,
+        showSymbolLogo: true,
+        isTransparent: true,
+        displayMode: 'adaptive',
+        colorTheme: 'dark',
+        locale: 'pt',
+      }}
+    />
+  )
+}

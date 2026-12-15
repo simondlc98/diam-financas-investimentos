@@ -153,6 +153,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
       setNotes('')
       setQuote(null)
       closeAddModal()
+      window.dispatchEvent(new Event('portfolio:updated'))
       await loadDashboard()
     } catch (err) {
       setModalError(err.message)
