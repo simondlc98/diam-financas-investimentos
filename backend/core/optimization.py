@@ -5,9 +5,9 @@ from .market import sync_stock_history
 from .models import PortfolioAsset, StockDailyHistory
 
 RISK_LABELS = {
-    "conservative": "Conservador (Mínima Volatilidade)",
-    "moderate": "Moderado (Máximo Sharpe)",
-    "aggressive": "Agressivo (Alto Crescimento)",
+    "conservative": "Perfil Conservador (Menor Risco)",
+    "moderate": "Perfil Moderado (Equilibrado)",
+    "aggressive": "Perfil Agressivo (Maior Crescimento)",
 }
 
 

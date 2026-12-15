@@ -30,7 +30,7 @@ const RISK_OPTIONS = [
   {
     value: 'conservative',
     title: 'Conservador',
-    description: 'Prioriza preservação de capital, ETFs globais e baixa volatilidade.',
+    description: 'Prioriza segurança, estabilidade e menor risco.',
   },
   {
     value: 'moderate',
@@ -199,7 +199,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
         {step === 2 && (
           <Card className="fintrack-card">
             <CardHeader className="bg-transparent border-bottom py-3 fw-semibold">
-              2. Adiciona os teus primeiros ativos (via Yahoo Finance)
+              2. Adiciona os teus primeiros ativos
             </CardHeader>
             <CardBody className="p-4">
               <div className="fintrack-muted small mb-2">Sugestões populares:</div>
@@ -225,7 +225,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                 className="mb-4"
               >
                 <Label for="customTicker" className="small fintrack-muted mb-2">
-                  Ou pesquisa outro ticker (ex: TSLA, AMZN, GALP.LS, SOL-USD)
+                  Ou pesquisa outro ativo (ex: TSLA, AMZN, GALP.LS, SOL-USD)
                 </Label>
                 <div className="d-flex gap-2">
                   <Input
@@ -233,7 +233,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                     className="fintrack-input"
                     value={customTicker}
                     onChange={(e) => setCustomTicker(e.target.value)}
-                    placeholder="Ticker (ex: TSLA)"
+                    placeholder="Código do ativo (ex: TSLA)"
                   />
                   <Button type="submit" className="fintrack-btn-primary" disabled={loadingQuote}>
                     {loadingQuote ? <Spinner size="sm" /> : 'Pesquisar'}
@@ -335,7 +335,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                 <Table responsive hover className="fintrack-table mb-4">
                   <thead>
                     <tr>
-                      <th>Ticker</th>
+                      <th>Ativo</th>
                       <th>Nome</th>
                       <th>Qtd</th>
                       <th>Preço Compra</th>

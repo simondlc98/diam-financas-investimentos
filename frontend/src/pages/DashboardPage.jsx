@@ -251,7 +251,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
               <div>
                 <h5 className="mb-0">Portfólio de ativos</h5>
                 <span className="fintrack-muted small">
-                  Cotações em tempo real via TradingView
+                  Cotações em tempo real
                 </span>
               </div>
               <Button
@@ -373,7 +373,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
           <Form onSubmit={handleCreateAsset}>
             <FormGroup className="mb-3">
               <Label for="newAssetTicker" className="small fintrack-muted mb-2">
-                Ticker
+                Código do ativo
               </Label>
               <div className="d-flex gap-2">
                 <Input

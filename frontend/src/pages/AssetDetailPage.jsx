@@ -101,7 +101,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
 
               <Card className="fintrack-card mb-4">
                 <CardHeader className="bg-transparent border-bottom fw-semibold py-2 small fintrack-muted">
-                  Cotação em Tempo Real (TradingView)
+                  Cotação em Tempo Real
                 </CardHeader>
                 <CardBody className="p-2">
                   <TradingViewSymbolInfo symbol={asset.tradingview_symbol} />
@@ -110,7 +110,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
 
               <Card className="fintrack-card mb-4">
                 <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                  Gráfico Interativo em Tempo Real (TradingView)
+                  Gráfico Interativo
                 </CardHeader>
                 <CardBody className="p-2">
                   <TradingViewAdvancedChart symbol={asset.tradingview_symbol} />
@@ -239,7 +239,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                   <Col lg="6">
                     <Card className="fintrack-card h-100">
                       <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                        Company Profile
+                        Sobre a Empresa
                       </CardHeader>
                       <CardBody className="p-2">
                         <TradingViewCompanyProfile symbol={asset.tradingview_symbol} />
@@ -251,7 +251,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                   <Col lg="6">
                     <Card className="fintrack-card h-100">
                       <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                        Fundamental Data
+                        Indicadores Financeiros
                       </CardHeader>
                       <CardBody className="p-2">
                         <TradingViewFundamentalData symbol={asset.tradingview_symbol} />
@@ -262,7 +262,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                 <Col lg={isStock ? '12' : '12'}>
                   <Card className="fintrack-card h-100">
                     <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                      Notícias do Symbol
+                      Notícias
                     </CardHeader>
                     <CardBody className="p-2">
                       <TradingViewSymbolNews symbol={asset.tradingview_symbol} />
@@ -274,9 +274,9 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
               <p className="fintrack-muted small text-end mt-4 mb-0">
                 {isStock
                   ? asset.last_synced_date
-                    ? `Último dia de sincronização dos dados históricos (${formatTicker(asset.ticker)}) via yfinance: ${asset.last_synced_date}.`
-                    : `Dados históricos (${formatTicker(asset.ticker)}) via yfinance ainda não sincronizados.`
-                  : `Ativos do tipo ${badge.text} não armazenam histórico diário no yfinance.`}
+                    ? `Última atualização dos dados históricos (${formatTicker(asset.ticker)}): ${asset.last_synced_date}.`
+                    : `Dados históricos (${formatTicker(asset.ticker)}) ainda não atualizados.`
+                  : `Ativos do tipo ${badge.text} não guardam histórico diário.`}
               </p>
             </>
           )

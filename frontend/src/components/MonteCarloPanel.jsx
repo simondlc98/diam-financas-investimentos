@@ -49,13 +49,13 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
   return (
     <Card className="fintrack-card mt-4">
       <CardHeader className="bg-transparent border-bottom px-4 py-3">
-        <div className="fintrack-label mb-1">OTIMIZAÇÃO MONTE CARLO (AÇÕES)</div>
+        <div className="fintrack-label mb-1">SUGESTÃO DE CARTEIRA (AÇÕES)</div>
         <div className="fw-semibold">{data.risk_label}</div>
       </CardHeader>
 
       <CardBody className="px-4 py-4">
         <div className="fintrack-muted small mb-3">
-          Baseado nas tuas {data.tickers_count} ações em portfólio ({data.num_portfolios} simulações).
+          Baseado nas tuas {data.tickers_count} ações em carteira.
         </div>
 
               <Row className="g-3 mb-4">
@@ -79,7 +79,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                 <Col xs="12" md="4">
                   <Card className="fintrack-card h-100">
                     <CardBody className="px-3 py-3">
-                      <div className="fintrack-muted small">Volatilidade Anual</div>
+                      <div className="fintrack-muted small">Oscilação Anual</div>
                       <h4 className="mt-1 mb-0">
                         {data.recommended.volatility_pct}%
                       </h4>
@@ -89,7 +89,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                 <Col xs="12" md="4">
                   <Card className="fintrack-card h-100">
                     <CardBody className="px-3 py-3">
-                      <div className="fintrack-muted small">Sharpe Ratio</div>
+                      <div className="fintrack-muted small">Índice Retorno / Risco</div>
                       <h4 className="mt-1 mb-0 fintrack-blue">
                         {data.recommended.sharpe}
                       </h4>
@@ -144,7 +144,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                   <CardBody className="px-3 py-3">
                     <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                       <div className="fintrack-label">
-                        PROJEÇÃO A 1 ANO (T-STUDENT · {data.simulation.simulations} CENÁRIOS)
+                        PREVISÃO PARA DAQUI A 1 ANO
                       </div>
                       <span className="fintrack-muted small">
                         Capital base: <strong className="text-white">{data.simulation.initial_capital}</strong>
@@ -152,15 +152,15 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                     </div>
                     <Row className="g-3">
                       <Col xs="6" md="3">
-                        <div className="fintrack-muted small">Pessimista (P10)</div>
+                        <div className="fintrack-muted small">Cenário Pessimista</div>
                         <div className="fw-bold">{data.simulation.p10}</div>
                       </Col>
                       <Col xs="6" md="3">
-                        <div className="fintrack-muted small">Mediana (P50)</div>
+                        <div className="fintrack-muted small">Cenário Provável</div>
                         <div className="fw-bold fintrack-green">{data.simulation.p50}</div>
                       </Col>
                       <Col xs="6" md="3">
-                        <div className="fintrack-muted small">Otimista (P90)</div>
+                        <div className="fintrack-muted small">Cenário Otimista</div>
                         <div className="fw-bold fintrack-blue">{data.simulation.p90}</div>
                       </Col>
                       <Col xs="6" md="3">
