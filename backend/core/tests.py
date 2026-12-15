@@ -53,6 +53,11 @@ class AuthAndOnboardingTests(APITestCase):
         self.assertEqual(me.status_code, status.HTTP_200_OK)
         self.assertEqual(me.data["username"], "andre")
 
+        bad_patch = self.client.patch(
+            reverse("auth-me"), {"email": "nao-e-um-email"}, format="json"
+        )
+        self.assertEqual(bad_patch.status_code, status.HTTP_400_BAD_REQUEST)
+
         logout = self.client.post(reverse("auth-logout"))
         self.assertEqual(logout.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -123,6 +128,20 @@ class PortfolioAndMarketTests(APITestCase):
         quote = self.client.get(reverse("market-quote"), {"ticker": "BRK-A"})
         self.assertEqual(quote.status_code, status.HTTP_200_OK)
         self.assertEqual(quote.data["current_price"], 650000.0)
+
+        # Reject malformed/oversized ticker and out-of-range numeric inputs
+        self.assertEqual(
+            self.client.get(reverse("market-quote"), {"ticker": "INVALID TICKER!!"}).status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("asset-create"),
+                {"ticker": "BRK-A", "asset_type": "stock", "quantity": "1000000001", "purchase_price": "10"},
+                format="json",
+            ).status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
         # Asset creation uses cached quote without calling fetch_ticker_info again
         brk = self.client.post(

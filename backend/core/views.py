@@ -26,9 +26,11 @@ from .optimization import optimize_for_user
 from .serializers import (
     CompleteOnboardingSerializer,
     LoginSerializer,
+    MeUpdateSerializer,
     OnboardingAssetInputSerializer,
     PortfolioAssetSerializer,
     RegisterSerializer,
+    TICKER_REGEX,
     UserSerializer,
     get_or_create_profile,
 )
@@ -79,21 +81,17 @@ def logout_view(request):
 def me_view(request):
     """Return or update the authenticated user's profile and risk preference."""
     if request.method == "PATCH":
-        profile = get_or_create_profile(request.user)
-        risk_profile = request.data.get("risk_profile")
-        if risk_profile is not None:
-            valid_choices = {choice[0] for choice in UserProfile.RiskProfile.choices}
-            if risk_profile not in valid_choices:
-                return Response(
-                    {"detail": "Perfil de risco inválido."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            profile.risk_profile = risk_profile
+        serializer = MeUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = serializer.validated_data
+
+        if "risk_profile" in validated:
+            profile = get_or_create_profile(request.user)
+            profile.risk_profile = validated["risk_profile"]
             profile.save(update_fields=["risk_profile"])
 
-        email = request.data.get("email")
-        if email is not None:
-            request.user.email = email.strip()
+        if "email" in validated:
+            request.user.email = validated["email"].strip()
             request.user.save(update_fields=["email"])
 
     return Response(UserSerializer(request.user).data)
@@ -109,11 +107,16 @@ def market_suggestions_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def market_quote_view(request):
-    """Fetch live quote and fundamentals for a ticker via yfinance."""
-    ticker = request.query_params.get("ticker", "").strip()
+    """Fetch live quote and fundamentals for a validated ticker via yfinance."""
+    ticker = request.query_params.get("ticker", "").strip().upper()
     if not ticker:
         return Response(
             {"detail": "Parâmetro 'ticker' é obrigatório."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not TICKER_REGEX.match(ticker):
+        return Response(
+            {"detail": "Formato de ticker inválido (máx. 20 caracteres alfanuméricos)."},
             status=status.HTTP_400_BAD_REQUEST,
         )
     data = fetch_ticker_info(ticker)

@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 from django.contrib.auth import authenticate
@@ -5,6 +6,9 @@ from django.contrib.auth.models import User
 from rest_framework import serializers
 
 from .models import AssetOperation, PortfolioAsset, UserProfile
+
+TICKER_REGEX = re.compile(r"^[A-Z0-9.\-^=]{1,20}$")
+MAX_NUMERIC_VALUE = Decimal("1000000000")
 
 
 def get_or_create_profile(user):
@@ -65,6 +69,14 @@ class LoginSerializer(serializers.Serializer):
         return attrs
 
 
+class MeUpdateSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=False, allow_blank=True)
+    risk_profile = serializers.ChoiceField(
+        choices=UserProfile.RiskProfile.choices,
+        required=False,
+    )
+
+
 class PortfolioAssetSerializer(serializers.ModelSerializer):
     class Meta:
         model = PortfolioAsset
@@ -95,13 +107,25 @@ class OnboardingAssetInputSerializer(serializers.Serializer):
         default=AssetOperation.OperationType.BUY,
     )
     quantity = serializers.DecimalField(
-        max_digits=20, decimal_places=8, min_value=Decimal("0.00000001")
+        max_digits=20,
+        decimal_places=8,
+        min_value=Decimal("0.00000001"),
+        max_value=MAX_NUMERIC_VALUE,
     )
     purchase_price = serializers.DecimalField(
-        max_digits=20, decimal_places=8, min_value=Decimal("0.00000001")
+        max_digits=20,
+        decimal_places=8,
+        min_value=Decimal("0.00000001"),
+        max_value=MAX_NUMERIC_VALUE,
     )
     executed_at = serializers.DateField(required=False, allow_null=True)
     notes = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+    def validate_ticker(self, value):
+        clean = value.strip().upper()
+        if not TICKER_REGEX.match(clean):
+            raise serializers.ValidationError("Formato de ticker inválido.")
+        return clean
 
 
 class CompleteOnboardingSerializer(serializers.Serializer):
