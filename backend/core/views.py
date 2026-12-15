@@ -1,12 +1,21 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
+    throttle_classes,
+)
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+
+from .authentication import AUTH_COOKIE_NAME, get_token_ttl, is_token_expired
 
 from .market import (
     SUGGESTED_ASSETS,
@@ -36,7 +45,16 @@ from .serializers import (
 )
 
 
+class LoginThrottle(AnonRateThrottle):
+    scope = "auth_login"
+
+
+class RegisterThrottle(AnonRateThrottle):
+    scope = "auth_register"
+
+
 @api_view(["GET"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def health(request):
     """Health-check endpoint to verify the REST API is accepting requests."""
@@ -44,36 +62,60 @@ def health(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([RegisterThrottle])
 def register_view(request):
-    """Register a new Django user and return an auth token."""
+    """Register a new Django user without issuing a session token directly."""
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
-    token, _ = Token.objects.get_or_create(user=user)
     return Response(
-        {"token": token.key, "user": UserSerializer(user).data},
+        {
+            "user": UserSerializer(user).data,
+            "detail": "Conta criada com sucesso. Inicia sessão para continuar.",
+        },
         status=status.HTTP_201_CREATED,
     )
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
 def login_view(request):
-    """Authenticate an existing Django user and return an auth token."""
+    """Authenticate an existing Django user and set an expiring HttpOnly cookie."""
     serializer = LoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.validated_data["user"]
-    token, _ = Token.objects.get_or_create(user=user)
-    return Response({"token": token.key, "user": UserSerializer(user).data})
+
+    token = Token.objects.filter(user=user).first()
+    if token and is_token_expired(token):
+        token.delete()
+        token = None
+    if not token:
+        token = Token.objects.create(user=user)
+
+    response = Response({"user": UserSerializer(user).data})
+    response.set_cookie(
+        key=AUTH_COOKIE_NAME,
+        value=token.key,
+        max_age=int(get_token_ttl().total_seconds()),
+        httponly=True,
+        samesite="Lax",
+        secure=not settings.DEBUG,
+    )
+    return response
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout_view(request):
-    """Invalidate the current user's auth token."""
+    """Invalidate the current user's auth token and clear the HttpOnly cookie."""
     Token.objects.filter(user=request.user).delete()
-    return Response({"detail": "Sessão terminada."})
+    response = Response({"detail": "Sessão terminada."})
+    response.delete_cookie(AUTH_COOKIE_NAME, samesite="Lax")
+    return response
 
 
 @api_view(["GET", "PATCH"])

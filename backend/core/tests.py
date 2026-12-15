@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -24,13 +25,19 @@ from .optimization import run_monte_carlo_optimization
 
 
 class AuthAndOnboardingTests(APITestCase):
-    def test_auth_flow_register_login_me_and_logout(self):
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def test_auth_flow_httponly_cookie_expiry_and_throttling(self):
         reg = self.client.post(
             reverse("auth-register"),
             {"username": "andre", "email": "andre@example.com", "password": "secret123"},
             format="json",
         )
         self.assertEqual(reg.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("token", reg.data)
+        self.assertNotIn("auth_token", reg.cookies)
         self.assertFalse(reg.data["user"]["onboarding_completed"])
 
         bad_login = self.client.post(
@@ -46,9 +53,10 @@ class AuthAndOnboardingTests(APITestCase):
             format="json",
         )
         self.assertEqual(ok_login.status_code, status.HTTP_200_OK)
-        token = ok_login.data["token"]
+        self.assertIn("auth_token", ok_login.cookies)
+        self.assertTrue(ok_login.cookies["auth_token"]["httponly"])
 
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        # Cookie authenticates subsequent requests without Authorization header
         me = self.client.get(reverse("auth-me"))
         self.assertEqual(me.status_code, status.HTTP_200_OK)
         self.assertEqual(me.data["username"], "andre")
@@ -58,20 +66,42 @@ class AuthAndOnboardingTests(APITestCase):
         )
         self.assertEqual(bad_patch.status_code, status.HTTP_400_BAD_REQUEST)
 
-        logout = self.client.post(reverse("auth-logout"))
-        self.assertEqual(logout.status_code, status.HTTP_200_OK)
+        # Expired token is rejected and deleted
+        token = Token.objects.get(user__username="andre")
+        Token.objects.filter(pk=token.pk).update(
+            created=timezone.now() - timedelta(hours=25)
+        )
         self.assertEqual(
             self.client.get(reverse("auth-me")).status_code,
             status.HTTP_401_UNAUTHORIZED,
         )
+        self.assertFalse(Token.objects.filter(pk=token.pk).exists())
+
+        # Register rate limit (5/min) triggers 429
+        for idx in range(5):
+            self.client.post(
+                reverse("auth-register"),
+                {"username": f"spam_{idx}", "password": "password123"},
+                format="json",
+            )
+        throttled = self.client.post(
+            reverse("auth-register"),
+            {"username": "spam_final", "password": "password123"},
+            format="json",
+        )
+        self.assertEqual(throttled.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
     def test_onboarding_runs_only_once_and_saves_assets(self):
-        reg = self.client.post(
+        self.client.post(
             reverse("auth-register"),
             {"username": "sofia", "password": "password123"},
             format="json",
         )
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {reg.data['token']}")
+        self.client.post(
+            reverse("auth-login"),
+            {"username": "sofia", "password": "password123"},
+            format="json",
+        )
 
         payload = {
             "risk_profile": "aggressive",
