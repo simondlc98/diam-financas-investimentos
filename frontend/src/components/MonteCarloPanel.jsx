@@ -49,7 +49,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
   return (
     <Card className="fintrack-card mt-4">
       <CardHeader className="bg-transparent border-bottom px-4 py-3">
-        <div className="fintrack-label mb-1">SUGESTÃO DE CARTEIRA (AÇÕES)</div>
+        <div className="fintrack-label mb-1">SUGESTÃO DE CARTEIRA</div>
         <div className="fw-semibold">Distribuição recomendada</div>
       </CardHeader>
 
