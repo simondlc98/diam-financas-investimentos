@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 
 function TradingViewWidget({ scriptSrc, config, height }) {
   const containerRef = useRef(null)
+  const configJson = JSON.stringify(config)
 
   useEffect(() => {
     const container = containerRef.current
@@ -20,13 +21,13 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     script.src = scriptSrc
     script.type = 'text/javascript'
     script.async = true
-    script.innerHTML = JSON.stringify(config)
+    script.innerHTML = configJson
     container.appendChild(script)
 
     return () => {
       container.innerHTML = ''
     }
-  }, [scriptSrc, config, height])
+  }, [scriptSrc, configJson, height])
 
   return (
     <div
