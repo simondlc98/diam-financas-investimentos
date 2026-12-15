@@ -60,7 +60,7 @@ class AuthToken(models.Model):
         on_delete=models.CASCADE,
         related_name="auth_tokens",
     )
-    created = models.DateTimeField(auto_now_add=True)
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
 
     def save(self, *args, **kwargs):
         if not self.key:
@@ -190,6 +190,9 @@ class AssetOperation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        indexes = [
+            models.Index(fields=["asset", "executed_at"]),
+        ]
         ordering = ["-executed_at", "-id"]
 
     def __str__(self):

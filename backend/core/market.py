@@ -94,8 +94,11 @@ def is_quote_fresh(quote_data):
     return (timezone.now() - dt) < QUOTE_TTL
 
 
-def fetch_ticker_info(raw_ticker, force=False):
-    """Fetch market quote via yfinance, honoring QUOTE_TTL unless force=True."""
+def fetch_ticker_info(raw_ticker, force=False, include_fundamentals=True):
+    """Fetch market quote via yfinance, honoring QUOTE_TTL unless force=True.
+
+    When include_fundamentals=False, uses lightweight fast_info instead of ticker.info.
+    """
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return None
@@ -107,17 +110,21 @@ def fetch_ticker_info(raw_ticker, force=False):
 
     try:
         ticker = yf.Ticker(symbol)
-        info = ticker.info or {}
         fast = getattr(ticker, "fast_info", None)
+        info = (ticker.info or {}) if include_fundamentals else {}
 
         current_price = _safe_float(
-            info.get("currentPrice") or info.get("regularMarketPrice")
+            (fast.get("last_price") if fast is not None else None)
+            if not include_fundamentals
+            else (info.get("currentPrice") or info.get("regularMarketPrice"))
         )
         if current_price is None and fast is not None:
             current_price = _safe_float(fast.get("last_price"))
 
         previous_close = _safe_float(
-            info.get("previousClose") or info.get("regularMarketPreviousClose")
+            (fast.get("previous_close") if fast is not None else None)
+            if not include_fundamentals
+            else (info.get("previousClose") or info.get("regularMarketPreviousClose"))
         )
         if previous_close is None and fast is not None:
             previous_close = _safe_float(fast.get("previous_close"))
@@ -131,19 +138,25 @@ def fetch_ticker_info(raw_ticker, force=False):
                 ((current_price - previous_close) / previous_close) * 100, 2
             )
 
+        existing_cached = get_cached_quote(symbol) or {}
         data = {
             "ticker": symbol,
-            "name": info.get("shortName") or info.get("longName") or symbol,
+            "name": info.get("shortName") or info.get("longName") or existing_cached.get("name") or symbol,
             "current_price": round(current_price, 4),
-            "currency": info.get("currency") or "USD",
+            "currency": (
+                (fast.get("currency") if fast is not None else None)
+                or info.get("currency")
+                or existing_cached.get("currency")
+                or "USD"
+            ),
             "previous_close": round(previous_close, 4) if previous_close else None,
             "day_change_pct": day_change_pct,
-            "exchange": info.get("exchange"),
-            "sector": info.get("sector") or info.get("quoteType") or "N/D",
-            "market_cap": info.get("marketCap"),
-            "pe_ratio": _safe_float(info.get("trailingPE")),
-            "fifty_two_week_high": _safe_float(info.get("fiftyTwoWeekHigh")),
-            "fifty_two_week_low": _safe_float(info.get("fiftyTwoWeekLow")),
+            "exchange": info.get("exchange") or existing_cached.get("exchange"),
+            "sector": info.get("sector") or info.get("quoteType") or existing_cached.get("sector") or "N/D",
+            "market_cap": info.get("marketCap") or existing_cached.get("market_cap"),
+            "pe_ratio": _safe_float(info.get("trailingPE")) or existing_cached.get("pe_ratio"),
+            "fifty_two_week_high": _safe_float(info.get("fiftyTwoWeekHigh")) or existing_cached.get("fifty_two_week_high"),
+            "fifty_two_week_low": _safe_float(info.get("fiftyTwoWeekLow")) or existing_cached.get("fifty_two_week_low"),
             "fetched_at": timezone.now().isoformat(),
         }
         MarketQuoteCache.objects.update_or_create(

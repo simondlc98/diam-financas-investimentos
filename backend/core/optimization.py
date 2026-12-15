@@ -1,11 +1,16 @@
+import hashlib
+import json
+
 import numpy as np
 import pandas as pd
+from django.core.cache import cache
 from django.utils import timezone
 
 from .market import get_cached_quote, sync_stock_history
-from .models import PortfolioAsset, StockDailyHistory
+from .models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
 
 HISTORY_STALE_DAYS = 3
+OPTIMIZE_CACHE_TTL = 60 * 60 * 4  # 4 hours
 
 RISK_LABELS = {
     "conservative": "Perfil Conservador (Menor Risco)",
@@ -232,11 +237,13 @@ def run_monte_carlo_optimization(
 
 
 def optimize_for_user(user, risk_profile):
-    """Optimize the user's active stock portfolio (quantity > 0) when >= 2 stocks exist."""
-    stock_assets = PortfolioAsset.objects.filter(
-        user=user,
-        asset_type=PortfolioAsset.AssetType.STOCK,
-        quantity__gt=0,
+    """Optimize the user's active stock portfolio (quantity > 0) with result caching."""
+    stock_assets = list(
+        PortfolioAsset.objects.filter(
+            user=user,
+            asset_type=PortfolioAsset.AssetType.STOCK,
+            quantity__gt=0,
+        ).order_by("ticker")
     )
 
     current_values = {}
@@ -262,6 +269,26 @@ def optimize_for_user(user, risk_profile):
             ),
         }
 
+    latest_sync = (
+        StockSyncMetadata.objects.filter(ticker__in=user_tickers)
+        .order_by("-last_synced_date")
+        .values_list("last_synced_date", flat=True)
+        .first()
+    )
+    key_payload = json.dumps(
+        {
+            "user_id": user.id,
+            "risk_profile": risk_profile,
+            "values": {t: round(v, 2) for t, v in sorted(current_values.items())},
+            "sync_date": latest_sync.isoformat() if latest_sync else None,
+        },
+        sort_keys=True,
+    )
+    cache_key = f"mc_opt:{hashlib.sha256(key_payload.encode()).hexdigest()}"
+    cached_result = cache.get(cache_key)
+    if cached_result is not None:
+        return cached_result
+
     current_weights = {
         t: (v / total_stock_value * 100.0) if total_stock_value > 0 else 0.0
         for t, v in current_values.items()
@@ -277,4 +304,5 @@ def optimize_for_user(user, risk_profile):
     result["available"] = True
     result["source"] = "portfolio"
     result["user_stock_count"] = len(user_tickers)
+    cache.set(cache_key, result, OPTIMIZE_CACHE_TTL)
     return result

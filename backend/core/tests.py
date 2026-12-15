@@ -259,11 +259,37 @@ class PortfolioAndMarketTests(APITestCase):
             status.HTTP_400_BAD_REQUEST,
         )
 
+        # Create an inactive (quantity=0) position that refresh must ignore
+        PortfolioAsset.objects.create(
+            user=user,
+            ticker="SOLD",
+            name="Sold Stock",
+            asset_type="stock",
+            quantity=Decimal("0"),
+            purchase_price=Decimal("100"),
+        )
+
+        # Partial yfinance failure: BRK-A succeeds, ETH-USD fails
+        self.client.post(
+            reverse("asset-create"),
+            {"ticker": "ETH-USD", "asset_type": "crypto", "quantity": "1", "purchase_price": "3000"},
+            format="json",
+        )
+        mock_fetch.side_effect = lambda symbol, force=False, include_fundamentals=True: (
+            {"ticker": "BRK-A", "current_price": 650000.0, "fetched_at": timezone.now().isoformat()}
+            if symbol == "BRK-A"
+            else None
+        )
         with patch("core.views.sync_stock_history") as mock_sync:
             refresh_res = self.client.post(reverse("market-refresh"))
             self.assertEqual(refresh_res.status_code, status.HTTP_200_OK)
             self.assertEqual(refresh_res.data["refreshed"], ["BRK-A"])
+            self.assertEqual(refresh_res.data["failed"], ["ETH-USD"])
             mock_sync.assert_called_once_with("BRK-A")
+
+        symbols_res = self.client.get(reverse("portfolio-symbols"))
+        self.assertEqual(symbols_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(symbols_res.data["symbols"]), 2)
 
         self.assertEqual(to_tradingview_symbol("AAPL", "stock", "NMS"), "NASDAQ:AAPL")
 
@@ -391,6 +417,21 @@ class PortfolioAndMarketTests(APITestCase):
         res_b = self.client.get(reverse("asset-detail", kwargs={"slug": asset_b.slug}))
         self.assertEqual(res_b.data["quantity"], "0.75")
         self.assertIsNone(res_b.data["purchases"][0]["profit_loss"])
+
+        # Edit and delete operations recalculate position cleanly
+        buy_op = asset_b.operations.filter(operation_type="buy").order_by("id").first()
+        edit_res = self.client.patch(
+            reverse("operation-detail", kwargs={"op_id": buy_op.id}),
+            {"quantity": "1.0"},
+            format="json",
+        )
+        self.assertEqual(edit_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(edit_res.data["quantity"], "1.25")
+
+        sell_op = asset_b.operations.filter(operation_type="sell").first()
+        del_res = self.client.delete(reverse("operation-detail", kwargs={"op_id": sell_op.id}))
+        self.assertEqual(del_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(del_res.data["quantity"], "1.5")
 
         token_a = AuthToken.objects.create(user=user_a)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_a.key}")
@@ -525,3 +566,9 @@ class MonteCarloOptimizationTests(APITestCase):
         self.assertTrue(res.data["available"])
         self.assertEqual(res.data["risk_profile"], "conservative")
         self.assertEqual(len(res.data["recommended"]["allocations"]), 2)
+
+        # Second call uses cached result without re-running Monte Carlo
+        with patch("core.optimization.run_monte_carlo_optimization") as mock_mc:
+            cached_res = self.client.get(reverse("portfolio-optimize"))
+            self.assertEqual(cached_res.status_code, status.HTTP_200_OK)
+            mock_mc.assert_not_called()

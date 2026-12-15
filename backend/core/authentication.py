@@ -61,7 +61,11 @@ class ExpiringTokenAuthentication(BaseAuthentication):
         return user_auth
 
     def authenticate_credentials(self, key):
-        token = AuthToken.objects.select_related("user").filter(key=key).first()
+        token = (
+            AuthToken.objects.select_related("user", "user__profile")
+            .filter(key=key)
+            .first()
+        )
         if not token:
             raise AuthenticationFailed("Token inválido.")
         if not token.user.is_active:

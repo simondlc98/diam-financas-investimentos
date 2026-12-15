@@ -1,6 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import close_old_connections, connection, transaction
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from rest_framework import status
@@ -27,6 +28,7 @@ from .models import (
     AuthToken,
     MarketQuoteCache,
     PortfolioAsset,
+    StockDailyHistory,
     StockSyncMetadata,
     UserProfile,
 )
@@ -36,6 +38,7 @@ from .serializers import (
     LoginSerializer,
     MeUpdateSerializer,
     OnboardingAssetInputSerializer,
+    OperationUpdateSerializer,
     PortfolioAssetSerializer,
     RegisterSerializer,
     TICKER_REGEX,
@@ -101,9 +104,6 @@ def login_view(request):
     user = serializer.validated_data["user"]
 
     token = AuthToken.objects.create(user=user)
-    AuthToken.objects.filter(
-        created__lt=timezone.now() - get_token_ttl()
-    ).delete()
     get_token(request)
 
     response = Response({"user": UserSerializer(user).data})
@@ -420,10 +420,43 @@ def asset_detail_view(request, slug):
         )
 
     last_synced_date = None
+    evolution = []
     if asset.asset_type == PortfolioAsset.AssetType.STOCK:
         meta = StockSyncMetadata.objects.filter(ticker=asset.ticker).first()
         if meta and meta.last_synced_date:
             last_synced_date = meta.last_synced_date.isoformat()
+
+        ops = list(asset.operations.order_by("executed_at", "id"))
+        if ops:
+            first_op_date = ops[0].executed_at
+            bars = list(
+                StockDailyHistory.objects.filter(
+                    ticker=asset.ticker, date__gte=first_op_date
+                ).order_by("date")
+            )
+            op_idx = 0
+            running_qty = Decimal("0")
+            running_cost = Decimal("0")
+            for bar in bars:
+                while op_idx < len(ops) and ops[op_idx].executed_at <= bar.date:
+                    op = ops[op_idx]
+                    if op.operation_type == AssetOperation.OperationType.BUY:
+                        running_cost += op.quantity * op.unit_price
+                        running_qty += op.quantity
+                    elif op.operation_type == AssetOperation.OperationType.SELL and running_qty > 0:
+                        avg = running_cost / running_qty
+                        sold = min(op.quantity, running_qty)
+                        running_cost -= sold * avg
+                        running_qty -= sold
+                    op_idx += 1
+                if running_qty > 0:
+                    evolution.append(
+                        {
+                            "date": bar.date.isoformat(),
+                            "market_value": round(float(running_qty * bar.close_price), 2),
+                            "invested": round(float(running_cost), 2),
+                        }
+                    )
 
     data = PortfolioAssetSerializer(asset).data
     data.update(
@@ -440,6 +473,7 @@ def asset_detail_view(request, slug):
             "quote_updated_at": updated_at,
             "last_synced_date": last_synced_date,
             "purchases": purchases,
+            "evolution": evolution,
         }
     )
     return Response(data)
@@ -519,24 +553,96 @@ def create_asset_view(request):
 @permission_classes([IsAuthenticated])
 @throttle_classes([MarketRefreshThrottle])
 def market_refresh_view(request):
-    """Explicitly refresh cached quotes and daily stock history for active positions."""
+    """Explicitly refresh cached quotes (via fast_info) and stock history in parallel."""
     user_assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0)
     seen = {}
     for asset in user_assets:
         seen.setdefault(asset.ticker, asset.asset_type)
 
+    if not seen:
+        return Response({"refreshed": [], "failed": []})
+
+    def _refresh_one(item):
+        ticker, asset_type = item
+        try:
+            quote = fetch_ticker_info(ticker, force=True, include_fundamentals=False)
+            if asset_type == PortfolioAsset.AssetType.STOCK:
+                sync_stock_history(ticker)
+            return ticker, bool(quote)
+        finally:
+            close_old_connections()
+
+    max_workers = 1 if connection.vendor == "sqlite" else min(4, len(seen))
     refreshed = []
     failed = []
-    for ticker, asset_type in seen.items():
-        quote = fetch_ticker_info(ticker, force=True)
-        if quote:
-            refreshed.append(ticker)
-        else:
-            failed.append(ticker)
-        if asset_type == PortfolioAsset.AssetType.STOCK:
-            sync_stock_history(ticker)
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        for ticker, ok in executor.map(_refresh_one, seen.items()):
+            if ok:
+                refreshed.append(ticker)
+            else:
+                failed.append(ticker)
 
     return Response({"refreshed": refreshed, "failed": failed})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def portfolio_symbols_view(request):
+    """Lightweight endpoint returning only TradingView symbols for the header ticker tape."""
+    assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0).only(
+        "ticker", "tradingview_symbol"
+    )
+    symbols = [
+        {"proName": a.tradingview_symbol, "title": a.ticker.replace("-", ".")}
+        for a in assets
+    ]
+    return Response({"symbols": symbols})
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def operation_detail_view(request, op_id):
+    """Edit or delete an AssetOperation and recalculate its parent position chronologically."""
+    with transaction.atomic():
+        op = (
+            AssetOperation.objects.select_for_update()
+            .select_related("asset")
+            .filter(id=op_id, asset__user=request.user)
+            .first()
+        )
+        if not op:
+            return Response(
+                {"detail": "Operação não encontrada."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        position = PortfolioAsset.objects.select_for_update().get(pk=op.asset_id)
+
+        if request.method == "DELETE":
+            op.delete()
+        else:
+            serializer = OperationUpdateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            validated = serializer.validated_data
+            for field in ("operation_type", "quantity", "unit_price", "executed_at", "notes"):
+                if field in validated:
+                    setattr(op, field, validated[field])
+            op.save()
+
+        try:
+            position.recalculate_from_operations()
+        except ValueError as exc:
+            transaction.set_rollback(True)
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    return Response(
+        {
+            "quantity": f"{position.quantity:.8f}".rstrip("0").rstrip("."),
+            "purchase_price": f"{position.purchase_price:.4f}",
+        }
+    )
 
 
 @api_view(["GET"])

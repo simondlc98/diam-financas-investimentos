@@ -13,7 +13,14 @@ MAX_NUMERIC_VALUE = Decimal("1000000000")
 
 
 def get_or_create_profile(user):
-    profile, _ = UserProfile.objects.get_or_create(user=user)
+    cached = getattr(user, "_cached_profile", None)
+    if cached is not None:
+        return cached
+    try:
+        profile = user.profile
+    except UserProfile.DoesNotExist:
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+    user._cached_profile = profile
     return profile
 
 
@@ -131,6 +138,29 @@ class OnboardingAssetInputSerializer(serializers.Serializer):
         if not TICKER_REGEX.match(clean):
             raise serializers.ValidationError("Formato de ticker inválido.")
         return clean
+
+
+class OperationUpdateSerializer(serializers.Serializer):
+    operation_type = serializers.ChoiceField(
+        choices=AssetOperation.OperationType.choices,
+        required=False,
+    )
+    quantity = serializers.DecimalField(
+        max_digits=20,
+        decimal_places=8,
+        min_value=Decimal("0.00000001"),
+        max_value=MAX_NUMERIC_VALUE,
+        required=False,
+    )
+    unit_price = serializers.DecimalField(
+        max_digits=20,
+        decimal_places=8,
+        min_value=Decimal("0.00000001"),
+        max_value=MAX_NUMERIC_VALUE,
+        required=False,
+    )
+    executed_at = serializers.DateField(required=False)
+    notes = serializers.CharField(max_length=255, required=False, allow_blank=True)
 
 
 class CompleteOnboardingSerializer(serializers.Serializer):
