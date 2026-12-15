@@ -94,20 +94,13 @@ def is_quote_fresh(quote_data):
     return (timezone.now() - dt) < QUOTE_TTL
 
 
-def fetch_ticker_info(raw_ticker, force=False, include_fundamentals=True):
-    """Fetch market quote via yfinance, honoring QUOTE_TTL unless force=True.
-
-    When include_fundamentals=False, uses lightweight fast_info instead of ticker.info.
-    """
+def fetch_yfinance_quote_data(raw_ticker, existing_cached=None, include_fundamentals=True):
+    """Fetch quote data from yfinance without any database reads or writes."""
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return None
 
-    if not force:
-        cached = MarketQuoteCache.objects.filter(ticker=symbol).first()
-        if cached and cached.data and is_quote_fresh(cached.data):
-            return dict(cached.data)
-
+    existing_cached = existing_cached or {}
     try:
         ticker = yf.Ticker(symbol)
         fast = getattr(ticker, "fast_info", None)
@@ -138,8 +131,7 @@ def fetch_ticker_info(raw_ticker, force=False, include_fundamentals=True):
                 ((current_price - previous_close) / previous_close) * 100, 2
             )
 
-        existing_cached = get_cached_quote(symbol) or {}
-        data = {
+        return {
             "ticker": symbol,
             "name": info.get("shortName") or info.get("longName") or existing_cached.get("name") or symbol,
             "current_price": round(current_price, 4),
@@ -159,14 +151,41 @@ def fetch_ticker_info(raw_ticker, force=False, include_fundamentals=True):
             "fifty_two_week_low": _safe_float(info.get("fiftyTwoWeekLow")) or existing_cached.get("fifty_two_week_low"),
             "fetched_at": timezone.now().isoformat(),
         }
-        MarketQuoteCache.objects.update_or_create(
-            ticker=symbol,
-            defaults={"data": data},
-        )
-        return data
     except Exception as exc:
         logger.warning("yfinance quote fetch failed for %s: %s", symbol, exc)
         return None
+
+
+def save_quote_cache(symbol, data):
+    """Persist fetched quote data to MarketQuoteCache on the caller thread."""
+    MarketQuoteCache.objects.update_or_create(
+        ticker=symbol,
+        defaults={"data": data},
+    )
+
+
+def fetch_ticker_info(raw_ticker, force=False, include_fundamentals=True):
+    """Fetch market quote via yfinance, honoring QUOTE_TTL unless force=True.
+
+    When include_fundamentals=False, uses lightweight fast_info instead of ticker.info.
+    """
+    symbol = (raw_ticker or "").strip().upper()
+    if not symbol:
+        return None
+
+    existing_cached = get_cached_quote(symbol)
+    if not force and existing_cached and is_quote_fresh(existing_cached):
+        return existing_cached
+
+    data = fetch_yfinance_quote_data(
+        symbol,
+        existing_cached=existing_cached,
+        include_fundamentals=include_fundamentals,
+    )
+    if data is None:
+        return None
+    save_quote_cache(symbol, data)
+    return data
 
 
 def get_cached_quote(raw_ticker):
@@ -180,23 +199,17 @@ def get_cached_quote(raw_ticker):
     return None
 
 
-def sync_stock_history(raw_ticker, force=False):
-    """Bulk-upsert daily EOD bars for a stock ticker, filling any gaps since last bar."""
+def fetch_yfinance_history_rows(raw_ticker, latest_date=None, today=None):
+    """Fetch daily EOD bars from yfinance as unsaved StockDailyHistory objects (no DB access)."""
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
-        return False
+        return None
 
-    today = timezone.localdate()
-    meta, _ = StockSyncMetadata.objects.get_or_create(ticker=symbol)
-    latest_row = StockDailyHistory.objects.filter(ticker=symbol).order_by("-date").first()
-
-    if not force and meta.last_synced_date == today and latest_row is not None:
-        return False
-
+    today = today or timezone.localdate()
     try:
         yf_ticker = yf.Ticker(symbol)
-        if latest_row is not None:
-            start_date = latest_row.date - timedelta(days=2)
+        if latest_date is not None:
+            start_date = latest_date - timedelta(days=2)
             end_date = today + timedelta(days=1)
             hist = yf_ticker.history(
                 start=start_date.isoformat(),
@@ -207,10 +220,10 @@ def sync_stock_history(raw_ticker, force=False):
             hist = yf_ticker.history(period="1y", interval="1d")
     except Exception as exc:
         logger.warning("yfinance history fetch failed for %s: %s", symbol, exc)
-        return False
+        return None
 
     if hist is None or hist.empty:
-        return False
+        return None
 
     records = []
     for idx, row in hist.iterrows():
@@ -226,7 +239,14 @@ def sync_stock_history(raw_ticker, force=False):
                 volume=int(row.get("Volume") or 0),
             )
         )
+    return records
 
+
+def save_stock_history_rows(symbol, records, today=None):
+    """Bulk-upsert StockDailyHistory rows and update StockSyncMetadata on the caller thread."""
+    if not records:
+        return False
+    today = today or timezone.localdate()
     with transaction.atomic():
         StockDailyHistory.objects.bulk_create(
             records,
@@ -240,10 +260,32 @@ def sync_stock_history(raw_ticker, force=False):
                 "volume",
             ],
         )
-        meta.last_synced_date = today
-        meta.save(update_fields=["last_synced_date", "updated_at"])
-
+        StockSyncMetadata.objects.update_or_create(
+            ticker=symbol,
+            defaults={"last_synced_date": today},
+        )
     return True
+
+
+def sync_stock_history(raw_ticker, force=False):
+    """Bulk-upsert daily EOD bars for a stock ticker, filling any gaps since last bar."""
+    symbol = (raw_ticker or "").strip().upper()
+    if not symbol:
+        return False
+
+    today = timezone.localdate()
+    meta, _ = StockSyncMetadata.objects.get_or_create(ticker=symbol)
+    latest_row = StockDailyHistory.objects.filter(ticker=symbol).order_by("-date").first()
+
+    if not force and meta.last_synced_date == today and latest_row is not None:
+        return False
+
+    records = fetch_yfinance_history_rows(
+        symbol,
+        latest_date=latest_row.date if latest_row is not None else None,
+        today=today,
+    )
+    return save_stock_history_rows(symbol, records, today=today)
 
 
 def sync_all_stocks_history(force=False):

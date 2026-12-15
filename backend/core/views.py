@@ -1,7 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
-from django.db import close_old_connections, connection, transaction
+from django.db import transaction
+from django.db.models import Max
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from rest_framework import status
@@ -19,8 +20,12 @@ from .authentication import AUTH_COOKIE_NAME, get_token_ttl
 from .market import (
     SUGGESTED_ASSETS,
     fetch_ticker_info,
+    fetch_yfinance_history_rows,
+    fetch_yfinance_quote_data,
     get_cached_quote,
     is_quote_fresh,
+    save_quote_cache,
+    save_stock_history_rows,
     sync_stock_history,
 )
 from .models import (
@@ -553,7 +558,7 @@ def create_asset_view(request):
 @permission_classes([IsAuthenticated])
 @throttle_classes([MarketRefreshThrottle])
 def market_refresh_view(request):
-    """Explicitly refresh cached quotes (via fast_info) and stock history in parallel."""
+    """Refresh cached quotes and stock history: parallel yfinance network I/O, main-thread DB writes."""
     user_assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0)
     seen = {}
     for asset in user_assets:
@@ -562,25 +567,63 @@ def market_refresh_view(request):
     if not seen:
         return Response({"refreshed": [], "failed": []})
 
-    def _refresh_one(item):
-        ticker, asset_type = item
-        try:
-            quote = fetch_ticker_info(ticker, force=True, include_fundamentals=False)
-            if asset_type == PortfolioAsset.AssetType.STOCK:
-                sync_stock_history(ticker)
-            return ticker, bool(quote)
-        finally:
-            close_old_connections()
+    tickers = list(seen.keys())
+    stock_tickers = [t for t, atype in seen.items() if atype == PortfolioAsset.AssetType.STOCK]
+    today = timezone.localdate()
 
-    max_workers = 1 if connection.vendor == "sqlite" else min(4, len(seen))
+    existing_quotes = {
+        row.ticker: dict(row.data)
+        for row in MarketQuoteCache.objects.filter(ticker__in=tickers)
+        if row.data
+    }
+    synced_dates = dict(
+        StockSyncMetadata.objects.filter(ticker__in=stock_tickers).values_list(
+            "ticker", "last_synced_date"
+        )
+    )
+    latest_history_dates = dict(
+        StockDailyHistory.objects.filter(ticker__in=stock_tickers)
+        .values("ticker")
+        .annotate(max_date=Max("date"))
+        .values_list("ticker", "max_date")
+    )
+
+    tasks = []
+    for ticker, asset_type in seen.items():
+        latest_date = latest_history_dates.get(ticker)
+        needs_history = (
+            asset_type == PortfolioAsset.AssetType.STOCK
+            and (synced_dates.get(ticker) != today or latest_date is None)
+        )
+        tasks.append((ticker, existing_quotes.get(ticker), needs_history, latest_date))
+
+    def _fetch_one(task):
+        ticker, cached_quote, needs_history, latest_date = task
+        quote = fetch_yfinance_quote_data(
+            ticker,
+            existing_cached=cached_quote,
+            include_fundamentals=False,
+        )
+        history_rows = (
+            fetch_yfinance_history_rows(ticker, latest_date=latest_date, today=today)
+            if needs_history
+            else None
+        )
+        return ticker, quote, history_rows
+
+    with ThreadPoolExecutor(max_workers=min(4, len(tasks))) as executor:
+        results = list(executor.map(_fetch_one, tasks))
+
     refreshed = []
     failed = []
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        for ticker, ok in executor.map(_refresh_one, seen.items()):
-            if ok:
-                refreshed.append(ticker)
-            else:
-                failed.append(ticker)
+    for ticker, quote, history_rows in results:
+        if quote:
+            save_quote_cache(ticker, quote)
+            refreshed.append(ticker)
+        else:
+            failed.append(ticker)
+        if history_rows:
+            save_stock_history_rows(ticker, history_rows, today=today)
 
     return Response({"refreshed": refreshed, "failed": failed})
 

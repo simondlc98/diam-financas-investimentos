@@ -195,7 +195,7 @@ class PortfolioAndMarketTests(APITestCase):
         super().tearDown()
 
     @patch("core.views.fetch_ticker_info")
-    def test_create_asset_quote_validation_and_refresh_endpoint(self, mock_fetch):
+    def test_create_asset_and_quote_validation(self, mock_fetch):
         def fake_fetch(symbol, force=False):
             data = {
                 "BRK-A": {
@@ -204,13 +204,6 @@ class PortfolioAndMarketTests(APITestCase):
                     "current_price": 650000.0,
                     "currency": "USD",
                     "exchange": "NYQ",
-                    "fetched_at": timezone.now().isoformat(),
-                },
-                "ETH-USD": {
-                    "ticker": "ETH-USD",
-                    "name": "Ethereum USD",
-                    "current_price": 3200.0,
-                    "currency": "USD",
                     "fetched_at": timezone.now().isoformat(),
                 },
             }.get(symbol)
@@ -258,40 +251,134 @@ class PortfolioAndMarketTests(APITestCase):
             ).status_code,
             status.HTTP_400_BAD_REQUEST,
         )
+        self.assertEqual(to_tradingview_symbol("AAPL", "stock", "NMS"), "NASDAQ:AAPL")
 
-        # Create an inactive (quantity=0) position that refresh must ignore
+    def test_market_refresh_parallel_fetch_and_main_thread_writes(self):
+        user = User.objects.create_user(username="refresh_u", password="Str0ng!Password9")
         PortfolioAsset.objects.create(
-            user=user,
-            ticker="SOLD",
-            name="Sold Stock",
-            asset_type="stock",
-            quantity=Decimal("0"),
-            purchase_price=Decimal("100"),
+            user=user, ticker="BRK-A", name="Berkshire", asset_type="stock",
+            quantity=Decimal("1"), purchase_price=Decimal("600000"),
+        )
+        PortfolioAsset.objects.create(
+            user=user, ticker="ETH-USD", name="Ethereum", asset_type="crypto",
+            quantity=Decimal("1"), purchase_price=Decimal("3000"),
+        )
+        # Inactive position (quantity=0) must be ignored by refresh
+        PortfolioAsset.objects.create(
+            user=user, ticker="SOLD", name="Sold Stock", asset_type="stock",
+            quantity=Decimal("0"), purchase_price=Decimal("100"),
         )
 
-        # Partial yfinance failure: BRK-A succeeds, ETH-USD fails
-        self.client.post(
-            reverse("asset-create"),
-            {"ticker": "ETH-USD", "asset_type": "crypto", "quantity": "1", "purchase_price": "3000"},
+        token = AuthToken.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        fake_rows = [
+            StockDailyHistory(
+                ticker="BRK-A",
+                date=date(2026, 12, 12),
+                open_price=Decimal("640000"),
+                high_price=Decimal("655000"),
+                low_price=Decimal("638000"),
+                close_price=Decimal("650000"),
+                volume=5000,
+            )
+        ]
+
+        with (
+            patch("core.views.fetch_yfinance_quote_data") as mock_quote,
+            patch("core.views.fetch_yfinance_history_rows", return_value=fake_rows) as mock_hist,
+            patch("core.views.ThreadPoolExecutor", wraps=__import__("concurrent.futures").futures.ThreadPoolExecutor) as mock_pool,
+        ):
+            mock_quote.side_effect = lambda sym, **kw: (
+                {"ticker": "BRK-A", "current_price": 650000.0, "fetched_at": timezone.now().isoformat()}
+                if sym == "BRK-A"
+                else None
+            )
+            res = self.client.post(reverse("market-refresh"))
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["refreshed"], ["BRK-A"])
+        self.assertEqual(res.data["failed"], ["ETH-USD"])
+        # Even on SQLite, network I/O runs with >1 worker thread
+        self.assertEqual(mock_pool.call_args.kwargs["max_workers"], 2)
+        mock_hist.assert_called_once()
+        self.assertTrue(MarketQuoteCache.objects.filter(ticker="BRK-A").exists())
+        self.assertTrue(StockDailyHistory.objects.filter(ticker="BRK-A").exists())
+
+    def test_portfolio_symbols_endpoint(self):
+        self.assertEqual(
+            self.client.get(reverse("portfolio-symbols")).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        user = User.objects.create_user(username="sym_u", password="Str0ng!Password9")
+        PortfolioAsset.objects.create(
+            user=user, ticker="BRK-A", name="Berkshire", asset_type="stock",
+            quantity=Decimal("1"), purchase_price=Decimal("600000"),
+        )
+        PortfolioAsset.objects.create(
+            user=user, ticker="BTC-USD", name="Bitcoin", asset_type="crypto",
+            quantity=Decimal("0.5"), purchase_price=Decimal("50000"),
+        )
+        PortfolioAsset.objects.create(
+            user=user, ticker="SOLD", name="Sold", asset_type="stock",
+            quantity=Decimal("0"), purchase_price=Decimal("100"),
+        )
+        token = AuthToken.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        res = self.client.get(reverse("portfolio-symbols"))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        titles = [s["title"] for s in res.data["symbols"]]
+        self.assertCountEqual(titles, ["BRK.A", "BTC.USD"])
+
+    def test_operation_detail_edit_delete_and_isolation(self):
+        user_a = User.objects.create_user(username="op_a", password="Str0ng!Password9")
+        user_b = User.objects.create_user(username="op_b", password="Str0ng!Password9")
+        asset = PortfolioAsset.objects.create(
+            user=user_a, ticker="AAPL", name="Apple", asset_type="stock",
+            quantity=Decimal("2"), purchase_price=Decimal("100.00"),
+        )
+        buy1 = AssetOperation.objects.create(
+            asset=asset, operation_type="buy", quantity=Decimal("1"),
+            unit_price=Decimal("100.00"), executed_at=date(2026, 1, 10),
+        )
+        buy2 = AssetOperation.objects.create(
+            asset=asset, operation_type="buy", quantity=Decimal("1"),
+            unit_price=Decimal("200.00"), executed_at=date(2026, 2, 10),
+        )
+        sell = AssetOperation.objects.create(
+            asset=asset, operation_type="sell", quantity=Decimal("0.5"),
+            unit_price=Decimal("220.00"), executed_at=date(2026, 3, 10),
+        )
+        asset.recalculate_from_operations()
+
+        # Other user gets 404
+        token_b = AuthToken.objects.create(user=user_b)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_b.key}")
+        self.assertEqual(
+            self.client.patch(
+                reverse("operation-detail", kwargs={"op_id": buy1.id}),
+                {"quantity": "5"},
+                format="json",
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        # Owner edits buy1 and deletes sell
+        token_a = AuthToken.objects.create(user=user_a)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_a.key}")
+        edit_res = self.client.patch(
+            reverse("operation-detail", kwargs={"op_id": buy1.id}),
+            {"quantity": "2.0", "unit_price": "150.00"},
             format="json",
         )
-        mock_fetch.side_effect = lambda symbol, force=False, include_fundamentals=True: (
-            {"ticker": "BRK-A", "current_price": 650000.0, "fetched_at": timezone.now().isoformat()}
-            if symbol == "BRK-A"
-            else None
-        )
-        with patch("core.views.sync_stock_history") as mock_sync:
-            refresh_res = self.client.post(reverse("market-refresh"))
-            self.assertEqual(refresh_res.status_code, status.HTTP_200_OK)
-            self.assertEqual(refresh_res.data["refreshed"], ["BRK-A"])
-            self.assertEqual(refresh_res.data["failed"], ["ETH-USD"])
-            mock_sync.assert_called_once_with("BRK-A")
+        self.assertEqual(edit_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(edit_res.data["quantity"], "2.5")
 
-        symbols_res = self.client.get(reverse("portfolio-symbols"))
-        self.assertEqual(symbols_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(symbols_res.data["symbols"]), 2)
-
-        self.assertEqual(to_tradingview_symbol("AAPL", "stock", "NMS"), "NASDAQ:AAPL")
+        del_res = self.client.delete(reverse("operation-detail", kwargs={"op_id": sell.id}))
+        self.assertEqual(del_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(del_res.data["quantity"], "3")
+        self.assertEqual(buy2.asset.operations.count(), 2)
 
     def test_dashboard_uses_cache_and_flags_stale_quotes(self):
         self.assertEqual(
@@ -567,8 +654,50 @@ class MonteCarloOptimizationTests(APITestCase):
         self.assertEqual(res.data["risk_profile"], "conservative")
         self.assertEqual(len(res.data["recommended"]["allocations"]), 2)
 
-        # Second call uses cached result without re-running Monte Carlo
+    def test_portfolio_optimize_cache_hit_and_price_invalidation(self):
+        self._seed_stock_history()
+        user = User.objects.create_user(username="mc_cache_user", password="Str0ng!Password9")
+        UserProfile.objects.create(user=user, risk_profile="moderate", onboarding_completed=True)
+
+        PortfolioAsset.objects.create(
+            user=user, ticker="PG", name="PG", asset_type="stock",
+            quantity=Decimal("5"), purchase_price=Decimal("100.00"),
+        )
+        PortfolioAsset.objects.create(
+            user=user, ticker="NVDA", name="NVDA", asset_type="stock",
+            quantity=Decimal("5"), purchase_price=Decimal("100.00"),
+        )
+        MarketQuoteCache.objects.create(
+            ticker="PG",
+            data={"ticker": "PG", "current_price": 150.0, "fetched_at": timezone.now().isoformat()},
+        )
+        MarketQuoteCache.objects.create(
+            ticker="NVDA",
+            data={"ticker": "NVDA", "current_price": 120.0, "fetched_at": timezone.now().isoformat()},
+        )
+
+        token = AuthToken.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        # 1. Cold cache computes optimization
+        first = self.client.get(reverse("portfolio-optimize"))
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertTrue(first.data["available"])
+
+        # 2. Warm cache skips Monte Carlo computation
         with patch("core.optimization.run_monte_carlo_optimization") as mock_mc:
-            cached_res = self.client.get(reverse("portfolio-optimize"))
-            self.assertEqual(cached_res.status_code, status.HTTP_200_OK)
+            second = self.client.get(reverse("portfolio-optimize"))
+            self.assertEqual(second.status_code, status.HTTP_200_OK)
             mock_mc.assert_not_called()
+
+        # 3. Price change in MarketQuoteCache invalidates cache and recomputes
+        MarketQuoteCache.objects.filter(ticker="NVDA").update(
+            data={"ticker": "NVDA", "current_price": 240.0, "fetched_at": timezone.now().isoformat()}
+        )
+        with patch(
+            "core.optimization.run_monte_carlo_optimization",
+            wraps=run_monte_carlo_optimization,
+        ) as mock_mc:
+            third = self.client.get(reverse("portfolio-optimize"))
+            self.assertEqual(third.status_code, status.HTTP_200_OK)
+            mock_mc.assert_called_once()
