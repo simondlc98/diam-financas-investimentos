@@ -2,10 +2,32 @@ import { useEffect, useRef, useState } from 'react'
 
 function TradingViewWidget({ scriptSrc, config, height }) {
   const containerRef = useRef(null)
+  const [inView, setInView] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  )
   const [loadError, setLoadError] = useState(false)
   const configJson = JSON.stringify(config)
 
   useEffect(() => {
+    if (inView) return
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '150px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [inView])
+
+  useEffect(() => {
+    if (!inView) return
     const container = containerRef.current
     if (!container) return
 
@@ -29,7 +51,7 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     return () => {
       container.innerHTML = ''
     }
-  }, [scriptSrc, configJson, height])
+  }, [inView, scriptSrc, configJson, height])
 
   if (loadError) {
     return (

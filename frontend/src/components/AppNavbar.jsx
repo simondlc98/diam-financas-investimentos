@@ -20,7 +20,7 @@ import {
   Spinner,
   UncontrolledDropdown,
 } from 'reactstrap'
-import { getDashboard, updateMe } from '../api/auth'
+import { getPortfolioSymbols, updateMe } from '../api/auth'
 import { RISK_LABELS, RISK_OPTIONS } from '../utils/constants'
 import { TradingViewTickerTape } from './TradingViewWidget'
 
@@ -38,15 +38,15 @@ function AppNavbar({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    // Only fetch /dashboard/ when landing directly on a secondary page (e.g. /ativos/:slug)
+    // Only fetch lightweight symbols when landing directly on a secondary page (e.g. /ativos/:slug)
     if (watchlistSymbols !== null) {
       return
     }
     let active = true
-    getDashboard()
+    getPortfolioSymbols()
       .then((data) => {
         if (active && onWatchlistChange) {
-          onWatchlistChange(data.assets || [])
+          onWatchlistChange(data.symbols || [], true)
         }
       })
       .catch(() => {})

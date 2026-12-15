@@ -167,6 +167,10 @@ export function createAsset(payload) {
   })
 }
 
+export function getPortfolioSymbols() {
+  return request('/portfolio/symbols/')
+}
+
 export function getPortfolioOptimization() {
   return request('/portfolio/optimize/')
 }
@@ -177,50 +181,73 @@ export function refreshMarketQuotes() {
   })
 }
 
+export function updateOperation(opId, payload) {
+  return request(`/operations/${opId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteOperation(opId) {
+  return request(`/operations/${opId}/`, {
+    method: 'DELETE',
+  })
+}
+
 export function formatTicker(ticker) {
   return String(ticker || '').replaceAll('-', '.')
 }
 
+const NUMBER_FORMATTERS = new Map()
+const QUANTITY_FORMATTER = new Intl.NumberFormat('pt-PT', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 8,
+})
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('pt-PT', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const DATE_FORMATTER = new Intl.DateTimeFormat('pt-PT', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
 export function formatNumber(value, decimals = 2) {
   const num = Number(value)
   if (Number.isNaN(num)) return String(value ?? '0')
-  return new Intl.NumberFormat('pt-PT', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(num)
+  let fmt = NUMBER_FORMATTERS.get(decimals)
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('pt-PT', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    })
+    NUMBER_FORMATTERS.set(decimals, fmt)
+  }
+  return fmt.format(num)
 }
 
 export function formatQuantity(value) {
   const num = Number(value)
   if (Number.isNaN(num)) return String(value ?? '0')
-  return new Intl.NumberFormat('pt-PT', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 8,
-  }).format(num)
+  return QUANTITY_FORMATTER.format(num)
 }
 
 export function formatDateTime(isoString) {
   if (!isoString) return null
   const dt = new Date(isoString)
   if (Number.isNaN(dt.getTime())) return null
-  return dt.toLocaleString('pt-PT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return DATE_TIME_FORMATTER.format(dt)
 }
 
 export function formatDate(isoDate) {
   if (!isoDate) return null
   const dt = new Date(`${isoDate}T00:00:00`)
   if (Number.isNaN(dt.getTime())) return isoDate
-  return dt.toLocaleDateString('pt-PT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
+  return DATE_FORMATTER.format(dt)
 }
 
 export function logout() {

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Alert,
   Badge,
@@ -9,6 +9,7 @@ import {
   CardHeader,
   Col,
   Container,
+  Input,
   Modal,
   ModalBody,
   ModalHeader,
@@ -17,12 +18,14 @@ import {
   Table,
 } from 'reactstrap'
 import {
+  deleteOperation,
   formatDate,
   formatDateTime,
   formatNumber,
   formatQuantity,
   formatTicker,
   getAssetDetail,
+  updateOperation,
 } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 import {
@@ -34,6 +37,64 @@ import {
 } from '../components/TradingViewWidget'
 import { ASSET_TYPE_LABELS } from '../utils/constants'
 
+function PositionEvolutionChart({ evolution, currency }) {
+  if (!evolution || evolution.length < 2) return null
+
+  const width = 640
+  const height = 180
+  const pad = 16
+  const allValues = evolution.flatMap((pt) => [pt.market_value, pt.invested])
+  const minVal = Math.min(...allValues)
+  const maxVal = Math.max(...allValues)
+  const span = maxVal - minVal || 1
+
+  const toCoords = (key) =>
+    evolution
+      .map((pt, idx) => {
+        const x = pad + (idx / (evolution.length - 1)) * (width - pad * 2)
+        const y = height - pad - ((pt[key] - minVal) / span) * (height - pad * 2)
+        return `${x.toFixed(1)},${y.toFixed(1)}`
+      })
+      .join(' ')
+
+  const latest = evolution[evolution.length - 1]
+
+  return (
+    <Card className="fintrack-card mb-4">
+      <CardHeader className="bg-transparent border-bottom px-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>Evolução da Posição</span>
+        <span className="fintrack-muted small">
+          Mercado: <strong className="fintrack-green">{formatNumber(latest.market_value)} {currency}</strong>
+          {' · '}
+          Investido: <strong className="text-white">{formatNumber(latest.invested)} {currency}</strong>
+        </span>
+      </CardHeader>
+      <CardBody className="px-4 py-3">
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-100" style={{ maxHeight: '200px' }}>
+          <polyline
+            fill="none"
+            stroke="#9298a3"
+            strokeWidth="2"
+            strokeDasharray="4 4"
+            points={toCoords('invested')}
+          />
+          <polyline
+            fill="none"
+            stroke="#b5f86b"
+            strokeWidth="2.5"
+            points={toCoords('market_value')}
+          />
+        </svg>
+        <div className="d-flex justify-content-between fintrack-muted small mt-1">
+          <span>{formatDate(evolution[0].date)}</span>
+          <span>Verde: Valor de mercado · Cinza tracejado: Investido</span>
+          <span>{formatDate(latest.date)}</span>
+        </div>
+      </CardBody>
+    </Card>
+  )
+}
+
 function AssetDetailPage({
   user,
   onLogout,
@@ -42,10 +103,29 @@ function AssetDetailPage({
   onWatchlistChange,
 }) {
   const { slug } = useParams()
+  const navigate = useNavigate()
   const [asset, setAsset] = useState(null)
   const [showPurchases, setShowPurchases] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const [editingOpId, setEditingOpId] = useState(null)
+  const [editForm, setEditForm] = useState({
+    operation_type: 'buy',
+    quantity: '',
+    unit_price: '',
+    executed_at: '',
+    notes: '',
+  })
+  const [opError, setOpError] = useState('')
+  const [opBusy, setOpBusy] = useState(false)
+
+  const reloadAsset = useCallback(() => {
+    return getAssetDetail(slug).then((data) => {
+      setAsset(data)
+      setError('')
+    })
+  }, [slug])
 
   useEffect(() => {
     let active = true
@@ -66,6 +146,52 @@ function AssetDetailPage({
       active = false
     }
   }, [slug])
+
+  function startEdit(op) {
+    setOpError('')
+    setEditingOpId(op.id)
+    setEditForm({
+      operation_type: op.operation_type,
+      quantity: op.quantity,
+      unit_price: op.purchase_price,
+      executed_at: op.executed_at || '',
+      notes: op.notes || '',
+    })
+  }
+
+  async function handleSaveEdit(opId) {
+    setOpError('')
+    setOpBusy(true)
+    try {
+      await updateOperation(opId, editForm)
+      setEditingOpId(null)
+      await reloadAsset()
+      if (onWatchlistChange) onWatchlistChange(null)
+    } catch (err) {
+      setOpError(err.message)
+    } finally {
+      setOpBusy(false)
+    }
+  }
+
+  async function handleDeleteOp(opId) {
+    setOpError('')
+    setOpBusy(true)
+    try {
+      const res = await deleteOperation(opId)
+      if (onWatchlistChange) onWatchlistChange(null)
+      if (Number(res.quantity) === 0) {
+        setShowPurchases(false)
+        navigate('/dashboard')
+        return
+      }
+      await reloadAsset()
+    } catch (err) {
+      setOpError(err.message)
+    } finally {
+      setOpBusy(false)
+    }
+  }
 
   const badge = ASSET_TYPE_LABELS[asset?.asset_type] || {
     text: asset?.asset_type || '',
@@ -134,13 +260,17 @@ function AssetDetailPage({
               <Card className="fintrack-card mb-4">
                 <CardHeader className="bg-transparent border-bottom fw-semibold py-3 d-flex justify-content-between align-items-center">
                   <span>Posição aberta</span>
-                  {asset.purchases?.length >= 2 && (
+                  {asset.purchases?.length >= 1 && (
                     <Button
                       size="sm"
                       className="fintrack-btn-outline"
-                      onClick={() => setShowPurchases(true)}
+                      onClick={() => {
+                        setOpError('')
+                        setEditingOpId(null)
+                        setShowPurchases(true)
+                      }}
                     >
-                      Ver todas
+                      {asset.purchases.length >= 2 ? 'Ver todas' : 'Gerir operação'}
                     </Button>
                   )}
                 </CardHeader>
@@ -153,8 +283,7 @@ function AssetDetailPage({
                     <Col xs="6" md="3">
                       <div className="fintrack-muted small">Preço Médio de Compra</div>
                       <div className="fs-5 fw-bold">
-                        {formatNumber(asset.purchase_price)}{' '}
-                        {asset.currency || ''}
+                        {formatNumber(asset.purchase_price)} {asset.currency || ''}
                       </div>
                     </Col>
                     <Col xs="6" md="3">
@@ -200,11 +329,16 @@ function AssetDetailPage({
                 </CardBody>
               </Card>
 
+              <PositionEvolutionChart
+                evolution={asset.evolution}
+                currency={asset.currency || ''}
+              />
+
               <Modal
                 isOpen={showPurchases}
                 toggle={() => setShowPurchases(false)}
                 centered
-                size="lg"
+                size="xl"
                 contentClassName="fintrack-card"
                 data-bs-theme="dark"
               >
@@ -212,9 +346,14 @@ function AssetDetailPage({
                   toggle={() => setShowPurchases(false)}
                   className="border-bottom px-4 py-3"
                 >
-                  Compras registadas — {formatTicker(asset.ticker)}
+                  Operações registadas — {formatTicker(asset.ticker)}
                 </ModalHeader>
                 <ModalBody className="p-0">
+                  {opError && (
+                    <Alert color="warning" className="m-3 py-2 small">
+                      {opError}
+                    </Alert>
+                  )}
                   <Table responsive hover className="fintrack-table mb-0">
                     <thead>
                       <tr>
@@ -225,31 +364,99 @@ function AssetDetailPage({
                         <th>Valor</th>
                         <th>Notas</th>
                         <th className="text-end">P&amp;L</th>
+                        <th className="text-end">Ações</th>
                       </tr>
                     </thead>
                     <tbody>
                       {(asset.purchases || []).map((p) => {
                         const pPositive = Number(p.profit_loss) >= 0
                         const isSell = p.operation_type === 'sell'
+                        const isEditing = editingOpId === p.id
                         return (
                           <tr key={p.id}>
                             <td>
-                              <Badge color={isSell ? 'warning' : 'success'}>
-                                {isSell ? 'Venda' : 'Compra'}
-                              </Badge>
+                              {isEditing ? (
+                                <Input
+                                  type="select"
+                                  bsSize="sm"
+                                  className="fintrack-input"
+                                  value={editForm.operation_type}
+                                  onChange={(e) =>
+                                    setEditForm((f) => ({ ...f, operation_type: e.target.value }))
+                                  }
+                                >
+                                  <option value="buy">Compra</option>
+                                  <option value="sell">Venda</option>
+                                </Input>
+                              ) : (
+                                <Badge color={isSell ? 'warning' : 'success'}>
+                                  {isSell ? 'Venda' : 'Compra'}
+                                </Badge>
+                              )}
                             </td>
                             <td className="fintrack-muted small">
-                              {formatDate(p.executed_at) || '—'}
+                              {isEditing ? (
+                                <Input
+                                  type="date"
+                                  bsSize="sm"
+                                  className="fintrack-input"
+                                  value={editForm.executed_at}
+                                  onChange={(e) =>
+                                    setEditForm((f) => ({ ...f, executed_at: e.target.value }))
+                                  }
+                                />
+                              ) : (
+                                formatDate(p.executed_at) || '—'
+                              )}
                             </td>
-                            <td>{formatQuantity(p.quantity)}</td>
                             <td>
-                              {formatNumber(p.purchase_price)} {asset.currency || ''}
+                              {isEditing ? (
+                                <Input
+                                  type="number"
+                                  step="any"
+                                  bsSize="sm"
+                                  className="fintrack-input"
+                                  value={editForm.quantity}
+                                  onChange={(e) =>
+                                    setEditForm((f) => ({ ...f, quantity: e.target.value }))
+                                  }
+                                />
+                              ) : (
+                                formatQuantity(p.quantity)
+                              )}
+                            </td>
+                            <td>
+                              {isEditing ? (
+                                <Input
+                                  type="number"
+                                  step="any"
+                                  bsSize="sm"
+                                  className="fintrack-input"
+                                  value={editForm.unit_price}
+                                  onChange={(e) =>
+                                    setEditForm((f) => ({ ...f, unit_price: e.target.value }))
+                                  }
+                                />
+                              ) : (
+                                `${formatNumber(p.purchase_price)} ${asset.currency || ''}`
+                              )}
                             </td>
                             <td>
                               {formatNumber(p.invested_value)} {asset.currency || ''}
                             </td>
                             <td className="fintrack-muted small">
-                              {p.notes || '—'}
+                              {isEditing ? (
+                                <Input
+                                  bsSize="sm"
+                                  className="fintrack-input"
+                                  value={editForm.notes}
+                                  onChange={(e) =>
+                                    setEditForm((f) => ({ ...f, notes: e.target.value }))
+                                  }
+                                />
+                              ) : (
+                                p.notes || '—'
+                              )}
                             </td>
                             <td
                               className={`text-end fw-semibold ${
@@ -260,9 +467,49 @@ function AssetDetailPage({
                                     : 'fintrack-red'
                               }`}
                             >
-                              {isSell
+                              {isSell || p.profit_loss == null
                                 ? '—'
                                 : `${pPositive ? '+' : ''}${formatNumber(p.profit_loss)} (${pPositive ? '+' : ''}${formatNumber(p.profit_loss_pct)}%)`}
+                            </td>
+                            <td className="text-end text-nowrap">
+                              {isEditing ? (
+                                <div className="d-flex justify-content-end gap-2">
+                                  <Button
+                                    size="sm"
+                                    className="fintrack-btn-primary"
+                                    disabled={opBusy}
+                                    onClick={() => handleSaveEdit(p.id)}
+                                  >
+                                    Guardar
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    className="fintrack-btn-outline"
+                                    onClick={() => setEditingOpId(null)}
+                                  >
+                                    Cancelar
+                                  </Button>
+                                </div>
+                              ) : (
+                                <div className="d-flex justify-content-end gap-2">
+                                  <Button
+                                    size="sm"
+                                    className="fintrack-btn-outline"
+                                    onClick={() => startEdit(p)}
+                                  >
+                                    Editar
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    color="link"
+                                    className="fintrack-red p-0"
+                                    disabled={opBusy}
+                                    onClick={() => handleDeleteOp(p.id)}
+                                  >
+                                    Remover
+                                  </Button>
+                                </div>
+                              )}
                             </td>
                           </tr>
                         )

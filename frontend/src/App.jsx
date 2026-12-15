@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Container, Spinner } from 'reactstrap'
 import { formatTicker, getMe, logout } from './api/auth'
-import AssetDetailPage from './pages/AssetDetailPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
-import OnboardingPage from './pages/OnboardingPage'
+
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
+const AssetDetailPage = lazy(() => import('./pages/AssetDetailPage'))
 
 function ProtectedRoute({ user, requireOnboardingCompleted, children }) {
   if (!user) {
@@ -15,6 +16,14 @@ function ProtectedRoute({ user, requireOnboardingCompleted, children }) {
     return <Navigate to="/onboarding" replace />
   }
   return children
+}
+
+function PageLoader() {
+  return (
+    <Container className="min-vh-100 d-flex align-items-center justify-content-center">
+      <Spinner color="primary" />
+    </Container>
+  )
 }
 
 function App() {
@@ -39,9 +48,13 @@ function App() {
       .finally(() => setCheckingSession(false))
   }, [])
 
-  const handleWatchlistChange = useCallback((assets) => {
+  const handleWatchlistChange = useCallback((items, alreadyFormatted = false) => {
+    if (alreadyFormatted) {
+      setWatchlistSymbols(items || [])
+      return
+    }
     setWatchlistSymbols(
-      (assets || []).map((item) => ({
+      (items || []).map((item) => ({
         proName: item.tradingview_symbol || item.ticker,
         title: formatTicker(item.ticker),
       })),
@@ -60,76 +73,74 @@ function App() {
   }
 
   if (checkingSession) {
-    return (
-      <Container className="min-vh-100 d-flex align-items-center justify-content-center">
-        <Spinner color="primary" />
-      </Container>
-    )
+    return <PageLoader />
   }
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route
-          path="/login"
-          element={
-            user ? (
-              <Navigate
-                to={user.onboarding_completed ? '/dashboard' : '/onboarding'}
-                replace
-              />
-            ) : (
-              <LoginPage onAuthenticated={setUser} />
-            )
-          }
-        />
-        <Route
-          path="/onboarding"
-          element={
-            <ProtectedRoute user={user} requireOnboardingCompleted={false}>
-              {user?.onboarding_completed ? (
-                <Navigate to="/dashboard" replace />
-              ) : (
-                <OnboardingPage
-                  user={user}
-                  onCompleted={setUser}
-                  onLogout={handleLogout}
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              user ? (
+                <Navigate
+                  to={user.onboarding_completed ? '/dashboard' : '/onboarding'}
+                  replace
                 />
-              )}
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute user={user} requireOnboardingCompleted>
-              <DashboardPage
-                user={user}
-                onLogout={handleLogout}
-                onUserUpdated={setUser}
-                watchlistSymbols={watchlistSymbols}
-                onWatchlistChange={handleWatchlistChange}
-              />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/ativos/:slug"
-          element={
-            <ProtectedRoute user={user} requireOnboardingCompleted>
-              <AssetDetailPage
-                user={user}
-                onLogout={handleLogout}
-                onUserUpdated={setUser}
-                watchlistSymbols={watchlistSymbols}
-                onWatchlistChange={handleWatchlistChange}
-              />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
+              ) : (
+                <LoginPage onAuthenticated={setUser} />
+              )
+            }
+          />
+          <Route
+            path="/onboarding"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted={false}>
+                {user?.onboarding_completed ? (
+                  <Navigate to="/dashboard" replace />
+                ) : (
+                  <OnboardingPage
+                    user={user}
+                    onCompleted={setUser}
+                    onLogout={handleLogout}
+                  />
+                )}
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <DashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ativos/:slug"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <AssetDetailPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

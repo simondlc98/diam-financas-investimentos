@@ -68,9 +68,10 @@ shell: ## Abre a Django shell
 superuser: ## Cria um superutilizador Django
 	$(MANAGE) createsuperuser
 
-test: ## Corre os testes do backend e o lint do frontend
+test: ## Corre os testes do backend, lint e testes do frontend
 	$(MANAGE) test
 	$(NPM) run lint
+	$(NPM) test
 
 build: ## Gera o build de produção do frontend
 	$(NPM) run build
