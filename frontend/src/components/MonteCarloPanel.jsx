@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  Alert,
   Badge,
   Card,
   CardBody,
@@ -54,8 +55,16 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
       </CardHeader>
 
       <CardBody className="px-4 py-4">
+        {data.history_stale && (
+          <Alert color="warning" className="py-2 small mb-3">
+            Os dados históricos estão desatualizados (última data:{' '}
+            {data.history_last_date}). Clica em <strong>Atualizar cotações</strong> no
+            dashboard para sincronizar o histórico.
+          </Alert>
+        )}
         <div className="fintrack-muted small mb-3">
-          Baseado nas tuas {data.tickers_count} ações em carteira.
+          Baseado nas tuas {data.tickers_count} ações em carteira (histórico até{' '}
+          {data.history_last_date}).
         </div>
 
               <Row className="g-3 mb-4">

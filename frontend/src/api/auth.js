@@ -172,6 +172,19 @@ export function formatQuantity(value) {
   }).format(num)
 }
 
+export function formatDateTime(isoString) {
+  if (!isoString) return null
+  const dt = new Date(isoString)
+  if (Number.isNaN(dt.getTime())) return null
+  return dt.toLocaleString('pt-PT', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
 export function logout() {
   return request('/auth/logout/', {
     method: 'POST',

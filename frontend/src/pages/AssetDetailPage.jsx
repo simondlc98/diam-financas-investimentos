@@ -17,6 +17,7 @@ import {
   Table,
 } from 'reactstrap'
 import {
+  formatDateTime,
   formatNumber,
   formatQuantity,
   formatTicker,
@@ -162,21 +163,29 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                     </Col>
                     <Col xs="12">
                       <div className="fintrack-muted small">Lucro / Prejuízo</div>
-                      {asset.quote_stale ? (
+                      {asset.quote_stale && !asset.quote_updated_at ? (
                         <div className="fintrack-muted small mt-1">
                           Sem cotação guardada ainda (a usar preço de compra). Atualiza as
                           cotações no dashboard para calcular o valor atual.
                         </div>
                       ) : (
-                        <div
-                          className={`fs-4 fw-bold ${
-                            pnlPositive ? 'fintrack-green' : 'fintrack-red'
-                          }`}
-                        >
-                          {pnlPositive ? '+' : ''}
-                          {formatNumber(asset.profit_loss)} ({pnlPositive ? '+' : ''}
-                          {formatNumber(asset.profit_loss_pct)}%)
-                        </div>
+                        <>
+                          <div
+                            className={`fs-4 fw-bold ${
+                              pnlPositive ? 'fintrack-green' : 'fintrack-red'
+                            }`}
+                          >
+                            {pnlPositive ? '+' : ''}
+                            {formatNumber(asset.profit_loss)} ({pnlPositive ? '+' : ''}
+                            {formatNumber(asset.profit_loss_pct)}%)
+                          </div>
+                          {asset.quote_updated_at && (
+                            <div className="fintrack-muted small mt-1">
+                              Cotação guardada em: {formatDateTime(asset.quote_updated_at)}
+                              {asset.quote_stale && ' (desatualizada — atualiza no dashboard)'}
+                            </div>
+                          )}
+                        </>
                       )}
                     </Col>
                   </Row>

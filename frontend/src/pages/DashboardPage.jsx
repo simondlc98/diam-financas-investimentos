@@ -23,6 +23,7 @@ import {
 } from 'reactstrap'
 import {
   createAsset,
+  formatDateTime,
   formatNumber,
   formatQuantity,
   formatTicker,
@@ -188,6 +189,11 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
   }
   const assets = dashboard?.assets || []
   const pnlPositive = Number(summary.profit_loss) >= 0
+  const latestQuoteAt = assets
+    .map((a) => a.quote_updated_at)
+    .filter(Boolean)
+    .sort()
+    .pop()
 
   return (
     <div className="min-vh-100">
@@ -271,7 +277,11 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
               <div>
                 <h5 className="mb-0">Portfólio de ativos</h5>
                 <span className="fintrack-muted small">
-                  Cotações em tempo real
+                  {dashboard?.has_stale_quotes
+                    ? 'Existem cotações desatualizadas — clica em Atualizar cotações.'
+                    : latestQuoteAt
+                      ? `Última atualização: ${formatDateTime(latestQuoteAt)}`
+                      : 'Cotações em tempo real'}
                 </span>
               </div>
               <div className="d-flex align-items-center gap-2">
@@ -382,7 +392,9 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                             }
                           >
                             {item.quote_stale
-                              ? 'Pendente'
+                              ? item.quote_updated_at
+                                ? 'Desatualizada'
+                                : 'Pendente'
                               : `${itemPnlPositive ? '+' : ''}${formatNumber(item.profit_loss_pct)}%`}
                           </span>
                         </CardFooter>
