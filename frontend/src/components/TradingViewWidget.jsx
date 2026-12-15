@@ -26,7 +26,7 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     return () => {
       container.innerHTML = ''
     }
-  }, [scriptSrc, config])
+  }, [scriptSrc, config, height])
 
   return (
     <div
@@ -71,6 +71,80 @@ export function TradingViewAdvancedChart({ symbol }) {
         allow_symbol_change: false,
         save_image: false,
         support_host: 'https://www.tradingview.com',
+      }}
+    />
+  )
+}
+
+export function TradingViewSymbolNews({ symbol }) {
+  return (
+    <TradingViewWidget
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-timeline.js"
+      height={420}
+      config={{
+        feedMode: 'symbol',
+        symbol,
+        isTransparent: true,
+        displayMode: 'regular',
+        width: '100%',
+        height: 420,
+        colorTheme: 'dark',
+        locale: 'pt',
+      }}
+    />
+  )
+}
+
+export function TradingViewTechnicalAnalysis({ symbol }) {
+  return (
+    <TradingViewWidget
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js"
+      height={420}
+      config={{
+        interval: '1D',
+        width: '100%',
+        isTransparent: true,
+        height: 420,
+        symbol,
+        showIntervalTabs: true,
+        displayMode: 'single',
+        locale: 'pt',
+        colorTheme: 'dark',
+      }}
+    />
+  )
+}
+
+export function TradingViewFundamentalData({ symbol }) {
+  return (
+    <TradingViewWidget
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-financials.js"
+      height={520}
+      config={{
+        isTransparent: true,
+        displayMode: 'regular',
+        width: '100%',
+        height: 520,
+        colorTheme: 'dark',
+        symbol,
+        locale: 'pt',
+      }}
+    />
+  )
+}
+
+export function TradingViewCompanyProfile({ symbol }) {
+  return (
+    <TradingViewWidget
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-symbol-profile.js"
+      height={420}
+      config={{
+        width: '100%',
+        height: 420,
+        isTransparent: true,
+        colorTheme: 'dark',
+        symbol,
+        locale: 'pt',
       }}
     />
   )

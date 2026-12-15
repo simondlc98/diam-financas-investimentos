@@ -17,7 +17,11 @@ import {
 import { getAssetDetail } from '../api/auth'
 import {
   TradingViewAdvancedChart,
+  TradingViewCompanyProfile,
+  TradingViewFundamentalData,
   TradingViewSymbolInfo,
+  TradingViewSymbolNews,
+  TradingViewTechnicalAnalysis,
 } from '../components/TradingViewWidget'
 
 const ASSET_TYPE_LABELS = {
@@ -237,6 +241,52 @@ function AssetDetailPage({ user, onLogout }) {
                           </Col>
                         )}
                       </Row>
+                    </CardBody>
+                  </Card>
+                </Col>
+              </Row>
+
+              <Row className="g-4 mt-1 mb-4">
+                <Col lg="6">
+                  <Card className="fintrack-card h-100">
+                    <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
+                      Technical Analysis
+                    </CardHeader>
+                    <CardBody className="p-2">
+                      <TradingViewTechnicalAnalysis symbol={asset.tradingview_symbol} />
+                    </CardBody>
+                  </Card>
+                </Col>
+                <Col lg="6">
+                  <Card className="fintrack-card h-100">
+                    <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
+                      Company Profile
+                    </CardHeader>
+                    <CardBody className="p-2">
+                      <TradingViewCompanyProfile symbol={asset.tradingview_symbol} />
+                    </CardBody>
+                  </Card>
+                </Col>
+              </Row>
+
+              <Row className="g-4">
+                <Col lg="6">
+                  <Card className="fintrack-card h-100">
+                    <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
+                      Fundamental Data
+                    </CardHeader>
+                    <CardBody className="p-2">
+                      <TradingViewFundamentalData symbol={asset.tradingview_symbol} />
+                    </CardBody>
+                  </Card>
+                </Col>
+                <Col lg="6">
+                  <Card className="fintrack-card h-100">
+                    <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
+                      Notícias do Symbol
+                    </CardHeader>
+                    <CardBody className="p-2">
+                      <TradingViewSymbolNews symbol={asset.tradingview_symbol} />
                     </CardBody>
                   </Card>
                 </Col>
