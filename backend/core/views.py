@@ -12,6 +12,7 @@ from .market import (
     SUGGESTED_ASSETS,
     fetch_ticker_info,
     get_cached_quote,
+    is_quote_fresh,
     sync_stock_history,
 )
 from .models import (
@@ -190,13 +191,13 @@ def get_risk_labels():
 
 
 def _resolve_cached_price(asset, cached_quote_map, avg_price):
-    """Resolve price from local cache/snapshot without external network calls."""
+    """Resolve price from local cache/snapshot and flag staleness against QUOTE_TTL."""
     quote = cached_quote_map.get(asset.ticker) or (asset.market_snapshot or {})
     if quote.get("current_price") is not None:
         return (
             Decimal(str(quote["current_price"])),
             quote,
-            False,
+            not is_quote_fresh(quote),
             quote.get("fetched_at"),
         )
     return avg_price, None, True, None
@@ -430,7 +431,7 @@ def market_refresh_view(request):
     refreshed = []
     failed = []
     for ticker, asset_type in seen.items():
-        quote = fetch_ticker_info(ticker)
+        quote = fetch_ticker_info(ticker, force=True)
         if quote:
             refreshed.append(ticker)
         else:

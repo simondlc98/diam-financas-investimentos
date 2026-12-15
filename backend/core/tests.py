@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from django.contrib.auth.models import User
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
@@ -182,10 +183,15 @@ class PortfolioAndMarketTests(APITestCase):
         self.assertTrue(stale_res.data["has_stale_quotes"])
         self.assertTrue(stale_res.data["assets"][0]["quote_stale"])
 
-        # With cached quote: returns updated valuation with quote_stale=False
+        # With fresh cached quote: returns updated valuation with quote_stale=False
         MarketQuoteCache.objects.create(
             ticker="AAPL",
-            data={"ticker": "AAPL", "current_price": 200.0, "currency": "USD"},
+            data={
+                "ticker": "AAPL",
+                "current_price": 200.0,
+                "currency": "USD",
+                "fetched_at": timezone.now().isoformat(),
+            },
         )
         res = self.client.get(reverse("dashboard"))
         self.assertEqual(res.status_code, status.HTTP_200_OK)
@@ -200,7 +206,12 @@ class PortfolioAndMarketTests(APITestCase):
         user_b = User.objects.create_user(username="rui", password="password123")
         MarketQuoteCache.objects.create(
             ticker="BTC-USD",
-            data={"ticker": "BTC-USD", "current_price": 60000.0, "currency": "USD"},
+            data={
+                "ticker": "BTC-USD",
+                "current_price": 60000.0,
+                "currency": "USD",
+                "fetched_at": timezone.now().isoformat(),
+            },
         )
         asset_b = PortfolioAsset.objects.create(
             user=user_b,

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import yfinance as yf
@@ -11,6 +12,8 @@ from .models import (
     StockSyncMetadata,
     to_tradingview_symbol,
 )
+
+QUOTE_TTL = timedelta(minutes=15)
 
 SUGGESTED_ASSETS = [
     {
@@ -67,11 +70,30 @@ def _safe_float(value):
         return None
 
 
-def fetch_ticker_info(raw_ticker):
-    """Fetch current market quote and fundamentals for a ticker via yfinance."""
+def is_quote_fresh(quote_data):
+    """Return True if quote_data has a fetched_at timestamp within QUOTE_TTL."""
+    if not quote_data or not quote_data.get("fetched_at"):
+        return False
+    from django.utils.dateparse import parse_datetime
+
+    dt = parse_datetime(str(quote_data["fetched_at"]))
+    if dt is None:
+        return False
+    if timezone.is_naive(dt):
+        dt = timezone.make_aware(dt, timezone.get_current_timezone())
+    return (timezone.now() - dt) < QUOTE_TTL
+
+
+def fetch_ticker_info(raw_ticker, force=False):
+    """Fetch market quote via yfinance, honoring QUOTE_TTL unless force=True."""
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return None
+
+    if not force:
+        cached = MarketQuoteCache.objects.filter(ticker=symbol).first()
+        if cached and cached.data and is_quote_fresh(cached.data):
+            return dict(cached.data)
 
     try:
         ticker = yf.Ticker(symbol)

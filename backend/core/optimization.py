@@ -1,8 +1,11 @@
 import numpy as np
 import pandas as pd
+from django.utils import timezone
 
 from .market import sync_stock_history
 from .models import PortfolioAsset, StockDailyHistory
+
+HISTORY_STALE_DAYS = 3
 
 RISK_LABELS = {
     "conservative": "Perfil Conservador (Menor Risco)",
@@ -172,11 +175,18 @@ def run_monte_carlo_optimization(
         initial_capital=initial_capital if initial_capital > 0 else 5000.0,
     )
 
+    last_date = close_df.index[-1]
+    if hasattr(last_date, "date"):
+        last_date = last_date.date()
+    history_stale = (timezone.localdate() - last_date).days > HISTORY_STALE_DAYS
+
     return {
         "risk_profile": risk_profile,
         "risk_label": RISK_LABELS.get(risk_profile, RISK_LABELS["moderate"]),
         "num_portfolios": num_portfolios,
         "tickers_count": n_assets,
+        "history_last_date": last_date.isoformat(),
+        "history_stale": history_stale,
         "recommended": {
             **build_summary(selected_idx),
             "allocations": allocations,
