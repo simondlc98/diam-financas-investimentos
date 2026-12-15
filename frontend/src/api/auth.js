@@ -144,6 +144,12 @@ export function getPortfolioOptimization() {
   return request('/portfolio/optimize/')
 }
 
+export function refreshMarketQuotes() {
+  return request('/market/refresh/', {
+    method: 'POST',
+  })
+}
+
 export function formatTicker(ticker) {
   return String(ticker || '').replaceAll('-', '.')
 }

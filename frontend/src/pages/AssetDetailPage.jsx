@@ -162,15 +162,22 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                     </Col>
                     <Col xs="12">
                       <div className="fintrack-muted small">Lucro / Prejuízo</div>
-                      <div
-                        className={`fs-4 fw-bold ${
-                          pnlPositive ? 'fintrack-green' : 'fintrack-red'
-                        }`}
-                      >
-                        {pnlPositive ? '+' : ''}
-                        {formatNumber(asset.profit_loss)} ({pnlPositive ? '+' : ''}
-                        {formatNumber(asset.profit_loss_pct)}%)
-                      </div>
+                      {asset.quote_stale ? (
+                        <div className="fintrack-muted small mt-1">
+                          Sem cotação guardada ainda (a usar preço de compra). Atualiza as
+                          cotações no dashboard para calcular o valor atual.
+                        </div>
+                      ) : (
+                        <div
+                          className={`fs-4 fw-bold ${
+                            pnlPositive ? 'fintrack-green' : 'fintrack-red'
+                          }`}
+                        >
+                          {pnlPositive ? '+' : ''}
+                          {formatNumber(asset.profit_loss)} ({pnlPositive ? '+' : ''}
+                          {formatNumber(asset.profit_loss_pct)}%)
+                        </div>
+                      )}
                     </Col>
                   </Row>
                 </CardBody>

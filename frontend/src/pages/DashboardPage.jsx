@@ -29,6 +29,7 @@ import {
   getDashboard,
   getMarketQuote,
   getMarketSuggestions,
+  refreshMarketQuotes,
 } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 import MonteCarloPanel from '../components/MonteCarloPanel'
@@ -62,6 +63,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
   const [quote, setQuote] = useState(null)
   const [loadingQuote, setLoadingQuote] = useState(false)
   const [savingAsset, setSavingAsset] = useState(false)
+  const [refreshingQuotes, setRefreshingQuotes] = useState(false)
   const [modalError, setModalError] = useState('')
 
   function loadDashboard() {
@@ -93,6 +95,19 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
   function changeViewMode(nextMode) {
     setViewMode(nextMode)
     localStorage.setItem('dashboard_view_mode', nextMode)
+  }
+
+  async function handleRefreshQuotes() {
+    setRefreshingQuotes(true)
+    try {
+      await refreshMarketQuotes()
+      window.dispatchEvent(new Event('portfolio:updated'))
+      await loadDashboard()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setRefreshingQuotes(false)
+    }
   }
 
   function openAddModal() {
@@ -284,6 +299,14 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                 </ButtonGroup>
                 <Button
                   size="sm"
+                  className="fintrack-btn-outline"
+                  onClick={handleRefreshQuotes}
+                  disabled={refreshingQuotes}
+                >
+                  {refreshingQuotes ? <Spinner size="sm" /> : 'Atualizar cotações'}
+                </Button>
+                <Button
+                  size="sm"
                   className="fintrack-btn-primary"
                   onClick={openAddModal}
                 >
@@ -346,11 +369,21 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                           </span>
                           <span
                             className={`fw-semibold ${
-                              itemPnlPositive ? 'fintrack-green' : 'fintrack-red'
+                              item.quote_stale
+                                ? 'fintrack-muted'
+                                : itemPnlPositive
+                                  ? 'fintrack-green'
+                                  : 'fintrack-red'
                             }`}
+                            title={
+                              item.quote_stale
+                                ? 'Sem cotação guardada — a usar preço de compra'
+                                : undefined
+                            }
                           >
-                            {itemPnlPositive ? '+' : ''}
-                            {formatNumber(item.profit_loss_pct)}%
+                            {item.quote_stale
+                              ? 'Pendente'
+                              : `${itemPnlPositive ? '+' : ''}${formatNumber(item.profit_loss_pct)}%`}
                           </span>
                         </CardFooter>
                       </Card>
