@@ -4,17 +4,6 @@ import pandas as pd
 from .market import sync_stock_history
 from .models import PortfolioAsset, StockDailyHistory
 
-CURATED_OPTIMIZATION_TICKERS = [
-    "AAPL",
-    "MSFT",
-    "GOOG",
-    "NVDA",
-    "PG",
-    "JNJ",
-    "JPM",
-    "XOM",
-]
-
 RISK_LABELS = {
     "conservative": "Conservador (Mínima Volatilidade)",
     "moderate": "Moderado (Máximo Sharpe)",
@@ -201,8 +190,8 @@ def run_monte_carlo_optimization(
     }
 
 
-def optimize_for_user(user, risk_profile, mode="auto"):
-    """Optimize either the user's stock portfolio or curated stock suggestions."""
+def optimize_for_user(user, risk_profile):
+    """Optimize the user's stock portfolio when at least 2 distinct stocks exist."""
     stock_assets = PortfolioAsset.objects.filter(
         user=user, asset_type=PortfolioAsset.AssetType.STOCK
     )
@@ -215,31 +204,30 @@ def optimize_for_user(user, risk_profile, mode="auto"):
         total_stock_invested += val
 
     user_tickers = list(grouped.keys())
-    use_portfolio = mode == "portfolio" or (mode == "auto" and len(user_tickers) >= 2)
-
-    if use_portfolio and len(user_tickers) >= 2:
-        current_weights = {
-            t: (v / total_stock_invested * 100.0) if total_stock_invested > 0 else 0.0
-            for t, v in grouped.items()
+    if len(user_tickers) < 2:
+        return {
+            "available": False,
+            "user_stock_count": len(user_tickers),
+            "required_stock_count": 2,
+            "detail": (
+                "Otimização indisponível: adiciona pelo menos 2 ações diferentes ao teu "
+                "portfólio (cripto, futuros e forex não contam)."
+            ),
         }
-        result = run_monte_carlo_optimization(
-            tickers=user_tickers,
-            risk_profile=risk_profile,
-            current_weights_map=current_weights,
-            initial_capital=total_stock_invested or 5000.0,
-        )
-        source = "portfolio"
-    else:
-        result = run_monte_carlo_optimization(
-            tickers=CURATED_OPTIMIZATION_TICKERS,
-            risk_profile=risk_profile,
-            current_weights_map=None,
-            initial_capital=total_stock_invested or 5000.0,
-        )
-        source = "suggestions"
 
+    current_weights = {
+        t: (v / total_stock_invested * 100.0) if total_stock_invested > 0 else 0.0
+        for t, v in grouped.items()
+    }
+    result = run_monte_carlo_optimization(
+        tickers=user_tickers,
+        risk_profile=risk_profile,
+        current_weights_map=current_weights,
+        initial_capital=total_stock_invested or 5000.0,
+    )
     if not result:
         return None
-    result["source"] = source
+    result["available"] = True
+    result["source"] = "portfolio"
     result["user_stock_count"] = len(user_tickers)
     return result

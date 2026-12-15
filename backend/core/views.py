@@ -421,11 +421,8 @@ def portfolio_optimize_view(request):
     risk_profile = (
         requested_risk if requested_risk in valid_risks else profile.risk_profile
     )
-    mode = request.query_params.get("mode", "auto")
-    if mode not in {"auto", "portfolio", "suggestions"}:
-        mode = "auto"
 
-    result = optimize_for_user(request.user, risk_profile=risk_profile, mode=mode)
+    result = optimize_for_user(request.user, risk_profile=risk_profile)
     if not result:
         return Response(
             {

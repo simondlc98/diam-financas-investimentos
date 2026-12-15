@@ -374,6 +374,36 @@ class MonteCarloOptimizationTests(APITestCase):
 
         res = self.client.get(reverse("portfolio-optimize"))
         self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["available"])
         self.assertEqual(res.data["risk_profile"], "conservative")
         self.assertEqual(res.data["source"], "portfolio")
         self.assertEqual(len(res.data["recommended"]["allocations"]), 3)
+
+    def test_portfolio_optimize_unavailable_with_less_than_two_stocks(self):
+        user = User.objects.create_user(username="one_stock", password="password123")
+        UserProfile.objects.create(
+            user=user, risk_profile="moderate", onboarding_completed=True
+        )
+        PortfolioAsset.objects.create(
+            user=user,
+            ticker="AAPL",
+            name="Apple",
+            asset_type=PortfolioAsset.AssetType.STOCK,
+            quantity=Decimal("2"),
+            purchase_price=Decimal("150.00"),
+        )
+        PortfolioAsset.objects.create(
+            user=user,
+            ticker="BTC-USD",
+            name="Bitcoin",
+            asset_type=PortfolioAsset.AssetType.CRYPTO,
+            quantity=Decimal("1"),
+            purchase_price=Decimal("50000.00"),
+        )
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        res = self.client.get(reverse("portfolio-optimize"))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertFalse(res.data["available"])
+        self.assertEqual(res.data["user_stock_count"], 1)
