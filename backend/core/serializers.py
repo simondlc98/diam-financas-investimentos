@@ -4,7 +4,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
-from .models import PortfolioAsset, UserProfile
+from .models import AssetOperation, PortfolioAsset, UserProfile
 
 
 def get_or_create_profile(user):
@@ -90,13 +90,17 @@ class OnboardingAssetInputSerializer(serializers.Serializer):
         choices=PortfolioAsset.AssetType.choices,
         default=PortfolioAsset.AssetType.STOCK,
     )
+    operation_type = serializers.ChoiceField(
+        choices=AssetOperation.OperationType.choices,
+        default=AssetOperation.OperationType.BUY,
+    )
     quantity = serializers.DecimalField(
         max_digits=20, decimal_places=8, min_value=Decimal("0.00000001")
     )
     purchase_price = serializers.DecimalField(
         max_digits=20, decimal_places=8, min_value=Decimal("0.00000001")
     )
-    purchase_date = serializers.DateField(required=False, allow_null=True)
+    executed_at = serializers.DateField(required=False, allow_null=True)
     notes = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 

@@ -16,11 +16,11 @@ from .market import (
     sync_stock_history,
 )
 from .models import (
+    AssetOperation,
     MarketQuoteCache,
     PortfolioAsset,
     StockSyncMetadata,
     UserProfile,
-    to_tradingview_symbol,
 )
 from .optimization import optimize_for_user
 from .serializers import (
@@ -143,17 +143,24 @@ def complete_onboarding_view(request):
         for item in serializer.validated_data["assets"]:
             ticker = item["ticker"].strip().upper()
             snapshot = get_cached_quote(ticker) or {}
-            PortfolioAsset.objects.create(
+            position, _ = PortfolioAsset.objects.get_or_create(
                 user=request.user,
                 ticker=ticker,
-                name=(item.get("name") or snapshot.get("name") or ticker).strip()[:120],
-                asset_type=item["asset_type"],
-                quantity=item["quantity"],
-                purchase_price=item["purchase_price"],
-                purchase_date=item.get("purchase_date"),
-                notes=item.get("notes", ""),
-                market_snapshot=snapshot,
+                defaults={
+                    "name": (item.get("name") or snapshot.get("name") or ticker).strip()[:120],
+                    "asset_type": item["asset_type"],
+                    "market_snapshot": snapshot,
+                },
             )
+            AssetOperation.objects.create(
+                asset=position,
+                operation_type=AssetOperation.OperationType.BUY,
+                quantity=item["quantity"],
+                unit_price=item["purchase_price"],
+                executed_at=item.get("executed_at") or timezone.localdate(),
+                notes=item.get("notes", ""),
+            )
+            position.recalculate_from_operations()
 
         profile.risk_profile = serializer.validated_data["risk_profile"]
         profile.onboarding_completed = True
@@ -206,9 +213,11 @@ def _resolve_cached_price(asset, cached_quote_map, avg_price):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_view(request):
-    """Return portfolio summary and assets strictly from local DB cache (no sync yfinance calls)."""
+    """Return portfolio summary and persisted positions from local DB cache."""
     profile = get_or_create_profile(request.user)
-    user_assets = list(PortfolioAsset.objects.filter(user=request.user))
+    user_assets = list(
+        PortfolioAsset.objects.filter(user=request.user, quantity__gt=0)
+    )
 
     total_invested = Decimal("0")
     total_current = Decimal("0")
@@ -218,31 +227,19 @@ def dashboard_view(request):
         PortfolioAsset.AssetType.OTHER: Decimal("0"),
     }
 
-    grouped = {}
-    for asset in user_assets:
-        entry = grouped.setdefault(
-            asset.ticker,
-            {
-                "primary": asset,
-                "quantity": Decimal("0"),
-                "invested": Decimal("0"),
-            },
-        )
-        entry["quantity"] += asset.quantity
-        entry["invested"] += asset.quantity * asset.purchase_price
-
     cached_quote_map = {
         c.ticker: c.data
-        for c in MarketQuoteCache.objects.filter(ticker__in=list(grouped.keys()))
+        for c in MarketQuoteCache.objects.filter(
+            ticker__in=[a.ticker for a in user_assets]
+        )
     }
 
     has_stale_quotes = False
     enriched_assets = []
-    for ticker, group in grouped.items():
-        asset = group["primary"]
-        qty = group["quantity"]
-        invested = group["invested"]
-        avg_price = (invested / qty) if qty > 0 else Decimal("0")
+    for asset in user_assets:
+        qty = asset.quantity
+        avg_price = asset.purchase_price
+        invested = qty * avg_price
 
         current_price, quote, is_stale, updated_at = _resolve_cached_price(
             asset, cached_quote_map, avg_price
@@ -270,8 +267,6 @@ def dashboard_view(request):
                 "profit_loss_pct": f"{pnl_pct:.2f}",
                 "quote_stale": is_stale,
                 "quote_updated_at": updated_at,
-                "tradingview_symbol": asset.tradingview_symbol
-                or to_tradingview_symbol(asset.ticker, asset.asset_type),
                 "market": quote,
             }
         )
@@ -315,7 +310,7 @@ def dashboard_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def asset_detail_view(request, slug):
-    """Return combined open position from local cache without synchronous network calls."""
+    """Return persisted position and operation history (buys/sells) from local DB."""
     asset = PortfolioAsset.objects.filter(user=request.user, slug=slug).first()
     if not asset:
         return Response(
@@ -323,14 +318,9 @@ def asset_detail_view(request, slug):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    positions = PortfolioAsset.objects.filter(user=request.user, ticker=asset.ticker).order_by(
-        "id"
-    )
-    total_quantity = sum((p.quantity for p in positions), Decimal("0"))
-    total_invested = sum((p.quantity * p.purchase_price for p in positions), Decimal("0"))
-    avg_purchase_price = (
-        (total_invested / total_quantity) if total_quantity > 0 else Decimal("0")
-    )
+    total_quantity = asset.quantity
+    avg_purchase_price = asset.purchase_price
+    total_invested = total_quantity * avg_purchase_price
 
     cached_quote = get_cached_quote(asset.ticker)
     cached_map = {asset.ticker: cached_quote} if cached_quote else {}
@@ -343,21 +333,23 @@ def asset_detail_view(request, slug):
     pnl_pct = (pnl / total_invested * Decimal("100")) if total_invested > 0 else Decimal("0")
 
     purchases = []
-    for p in positions:
-        p_invested = p.quantity * p.purchase_price
-        p_current = p.quantity * current_price
-        p_pnl = p_current - p_invested
-        p_pnl_pct = (p_pnl / p_invested * Decimal("100")) if p_invested > 0 else Decimal("0")
+    for op in asset.operations.order_by("-executed_at", "-id"):
+        op_invested = op.quantity * op.unit_price
+        op_current = op.quantity * current_price
+        op_pnl = op_current - op_invested
+        op_pnl_pct = (op_pnl / op_invested * Decimal("100")) if op_invested > 0 else Decimal("0")
         purchases.append(
             {
-                "id": p.id,
-                "quantity": f"{p.quantity:.8f}".rstrip("0").rstrip("."),
-                "purchase_price": f"{p.purchase_price:.4f}",
-                "invested_value": f"{p_invested:.2f}",
-                "current_value": f"{p_current:.2f}",
-                "profit_loss": f"{p_pnl:.2f}",
-                "profit_loss_pct": f"{p_pnl_pct:.2f}",
-                "notes": p.notes,
+                "id": op.id,
+                "operation_type": op.operation_type,
+                "executed_at": op.executed_at.isoformat(),
+                "quantity": f"{op.quantity:.8f}".rstrip("0").rstrip("."),
+                "purchase_price": f"{op.unit_price:.4f}",
+                "invested_value": f"{op_invested:.2f}",
+                "current_value": f"{op_current:.2f}",
+                "profit_loss": f"{op_pnl:.2f}",
+                "profit_loss_pct": f"{op_pnl_pct:.2f}",
+                "notes": op.notes,
             }
         )
 
@@ -381,8 +373,6 @@ def asset_detail_view(request, slug):
             "quote_stale": is_stale,
             "quote_updated_at": updated_at,
             "last_synced_date": last_synced_date,
-            "tradingview_symbol": asset.tradingview_symbol
-            or to_tradingview_symbol(asset.ticker, asset.asset_type),
             "purchases": purchases,
         }
     )
@@ -392,29 +382,48 @@ def asset_detail_view(request, slug):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_asset_view(request):
-    """Add a new asset purchase using local cached quote (no synchronous network calls)."""
+    """Record a buy or sell operation and update the persisted PortfolioAsset position."""
     serializer = OnboardingAssetInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     item = serializer.validated_data
 
     ticker = item["ticker"].strip().upper()
+    op_type = item["operation_type"]
+    qty = item["quantity"]
+    unit_price = item["purchase_price"]
+    executed_at = item.get("executed_at") or timezone.localdate()
     snapshot = get_cached_quote(ticker) or {}
 
-    asset_name = (item.get("name") or snapshot.get("name") or ticker).strip()
-    asset = PortfolioAsset.objects.create(
-        user=request.user,
-        ticker=ticker,
-        name=asset_name[:120],
-        asset_type=item["asset_type"],
-        quantity=item["quantity"],
-        purchase_price=item["purchase_price"],
-        purchase_date=item.get("purchase_date"),
-        notes=item.get("notes", ""),
-        market_snapshot=snapshot,
-    )
+    with transaction.atomic():
+        position = PortfolioAsset.objects.filter(user=request.user, ticker=ticker).first()
+        if op_type == AssetOperation.OperationType.SELL:
+            if not position or position.quantity < qty:
+                return Response(
+                    {"detail": "Quantidade insuficiente em carteira para vender."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        elif not position:
+            asset_name = (item.get("name") or snapshot.get("name") or ticker).strip()
+            position = PortfolioAsset.objects.create(
+                user=request.user,
+                ticker=ticker,
+                name=asset_name[:120],
+                asset_type=item["asset_type"],
+                market_snapshot=snapshot,
+            )
+
+        AssetOperation.objects.create(
+            asset=position,
+            operation_type=op_type,
+            quantity=qty,
+            unit_price=unit_price,
+            executed_at=executed_at,
+            notes=item.get("notes", ""),
+        )
+        position.recalculate_from_operations()
 
     return Response(
-        PortfolioAssetSerializer(asset).data,
+        PortfolioAssetSerializer(position).data,
         status=status.HTTP_201_CREATED,
     )
 

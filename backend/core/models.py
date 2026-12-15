@@ -1,7 +1,9 @@
+from decimal import Decimal
+
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
-
 
 YFINANCE_TO_TV_EXCHANGE = {
     "NMS": "NASDAQ",
@@ -40,7 +42,6 @@ def to_tradingview_symbol(raw_ticker, asset_type=None, exchange=None):
         return f"EURONEXT:{symbol[:-3]}"
     if symbol.endswith(".L"):
         return f"LSE:{symbol[:-2]}"
-    # Yahoo Finance uses '-' for share classes (e.g. BRK-A), TradingView uses '.' (NYSE:BRK.A)
     tv_ticker = symbol.replace("-", ".") if "-" in symbol else symbol
     tv_exchange = YFINANCE_TO_TV_EXCHANGE.get((exchange or "").strip().upper())
     if tv_exchange and ":" not in tv_ticker:
@@ -91,17 +92,37 @@ class PortfolioAsset(models.Model):
         choices=AssetType.choices,
         default=AssetType.STOCK,
     )
-    quantity = models.DecimalField(max_digits=20, decimal_places=8)
-    purchase_price = models.DecimalField(max_digits=20, decimal_places=8)
+    quantity = models.DecimalField(max_digits=20, decimal_places=8, default=Decimal("0"))
+    purchase_price = models.DecimalField(max_digits=20, decimal_places=8, default=Decimal("0"))
     purchase_date = models.DateField(null=True, blank=True)
     notes = models.CharField(max_length=255, blank=True, default="")
     market_snapshot = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        unique_together = ("user", "ticker")
         ordering = ["-created_at", "-id"]
 
+    def recalculate_from_operations(self):
+        """Recompute and persist quantity and weighted average buy price from operations."""
+        qty = Decimal("0")
+        cost_basis = Decimal("0")
+        for op in self.operations.order_by("executed_at", "id"):
+            if op.operation_type == AssetOperation.OperationType.BUY:
+                cost_basis += op.quantity * op.unit_price
+                qty += op.quantity
+            elif op.operation_type == AssetOperation.OperationType.SELL:
+                if qty > 0:
+                    avg = cost_basis / qty
+                    sold = min(op.quantity, qty)
+                    cost_basis -= sold * avg
+                    qty -= sold
+        self.quantity = qty
+        self.purchase_price = (cost_basis / qty) if qty > 0 else Decimal("0")
+        self.save(update_fields=["quantity", "purchase_price"])
+
     def save(self, *args, **kwargs):
+        self.ticker = (self.ticker or "").strip().upper()
         if not self.slug:
             base = slugify(self.ticker) or "ativo"
             candidate = base
@@ -125,32 +146,32 @@ class PortfolioAsset(models.Model):
         return f"{self.user.username} - {self.ticker} ({self.quantity})"
 
 
-class Transaction(models.Model):
-    class AssetType(models.TextChoices):
-        STOCK = "stock", "Ações"
-        CRYPTO = "crypto", "Cripto"
-        OTHER = "other", "Outros Ativos"
+class AssetOperation(models.Model):
+    class OperationType(models.TextChoices):
+        BUY = "buy", "Compra"
+        SELL = "sell", "Venda"
 
-    user = models.ForeignKey(
-        User,
+    asset = models.ForeignKey(
+        PortfolioAsset,
         on_delete=models.CASCADE,
-        related_name="transactions",
+        related_name="operations",
     )
-    title = models.CharField(max_length=120)
-    category = models.CharField(max_length=60, default="Ações")
-    entry_type = models.CharField(
-        max_length=20,
-        choices=AssetType.choices,
-        default=AssetType.STOCK,
+    operation_type = models.CharField(
+        max_length=10,
+        choices=OperationType.choices,
+        default=OperationType.BUY,
     )
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    date = models.DateField(auto_now_add=True)
+    quantity = models.DecimalField(max_digits=20, decimal_places=8)
+    unit_price = models.DecimalField(max_digits=20, decimal_places=8)
+    executed_at = models.DateField(default=timezone.localdate)
+    notes = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-date", "-id"]
+        ordering = ["-executed_at", "-id"]
 
     def __str__(self):
-        return f"{self.user.username} - {self.title} ({self.amount})"
+        return f"{self.asset.ticker} {self.operation_type} {self.quantity} @ {self.unit_price}"
 
 
 class StockSyncMetadata(models.Model):

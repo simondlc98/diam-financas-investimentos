@@ -13,6 +13,7 @@ from rest_framework.test import APITestCase
 
 from .market import sync_all_stocks_history, sync_stock_history
 from .models import (
+    AssetOperation,
     MarketQuoteCache,
     PortfolioAsset,
     StockDailyHistory,
@@ -201,7 +202,7 @@ class PortfolioAndMarketTests(APITestCase):
         self.assertEqual(res.data["summary"]["profit_loss"], "100.00")
         self.assertEqual(len(res.data["assets"]), 1)
 
-    def test_asset_detail_by_slug_aggregates_purchases_and_isolates_user(self):
+    def test_asset_detail_by_slug_tracks_operations_and_isolates_user(self):
         user_a = User.objects.create_user(username="lena", password="password123")
         user_b = User.objects.create_user(username="rui", password="password123")
         MarketQuoteCache.objects.create(
@@ -218,17 +219,22 @@ class PortfolioAndMarketTests(APITestCase):
             ticker="BTC-USD",
             name="Bitcoin",
             asset_type=PortfolioAsset.AssetType.CRYPTO,
-            quantity=Decimal("0.5"),
-            purchase_price=Decimal("40000.00"),
         )
-        PortfolioAsset.objects.create(
-            user=user_b,
-            ticker="BTC-USD",
-            name="Bitcoin",
-            asset_type=PortfolioAsset.AssetType.CRYPTO,
+        AssetOperation.objects.create(
+            asset=asset_b,
+            operation_type=AssetOperation.OperationType.BUY,
             quantity=Decimal("0.5"),
-            purchase_price=Decimal("50000.00"),
+            unit_price=Decimal("40000.00"),
+            executed_at=date(2026, 1, 10),
         )
+        AssetOperation.objects.create(
+            asset=asset_b,
+            operation_type=AssetOperation.OperationType.BUY,
+            quantity=Decimal("0.5"),
+            unit_price=Decimal("50000.00"),
+            executed_at=date(2026, 2, 15),
+        )
+        asset_b.recalculate_from_operations()
 
         token_b = Token.objects.create(user=user_b)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_b.key}")
@@ -240,7 +246,25 @@ class PortfolioAndMarketTests(APITestCase):
         self.assertEqual(res_b.data["profit_loss"], "15000.00")
         self.assertFalse(res_b.data["quote_stale"])
         self.assertEqual(len(res_b.data["purchases"]), 2)
-        self.assertIsNone(res_b.data["last_synced_date"])
+        self.assertEqual(res_b.data["purchases"][0]["executed_at"], "2026-02-15")
+
+        # Partial sell keeps persisted weighted average buy price
+        sell = self.client.post(
+            reverse("asset-create"),
+            {
+                "ticker": "BTC-USD",
+                "asset_type": "crypto",
+                "operation_type": "sell",
+                "quantity": "0.25",
+                "purchase_price": "60000.00",
+                "executed_at": "2026-03-01",
+            },
+            format="json",
+        )
+        self.assertEqual(sell.status_code, status.HTTP_201_CREATED)
+        asset_b.refresh_from_db()
+        self.assertEqual(asset_b.quantity, Decimal("0.75000000"))
+        self.assertEqual(asset_b.purchase_price, Decimal("45000.00000000"))
 
         token_a = Token.objects.create(user=user_a)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_a.key}")
