@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     asset_detail_view,
     complete_onboarding_view,
+    create_asset_view,
     dashboard_view,
     health,
     login_view,
@@ -23,5 +24,6 @@ urlpatterns = [
     path("market/quote/", market_quote_view, name="market-quote"),
     path("onboarding/complete/", complete_onboarding_view, name="onboarding-complete"),
     path("dashboard/", dashboard_view, name="dashboard"),
+    path("assets/", create_asset_view, name="asset-create"),
     path("assets/<slug:slug>/", asset_detail_view, name="asset-detail"),
 ]

@@ -18,6 +18,7 @@ from .models import PortfolioAsset, StockSyncMetadata
 from .serializers import (
     CompleteOnboardingSerializer,
     LoginSerializer,
+    OnboardingAssetInputSerializer,
     PortfolioAssetSerializer,
     RegisterSerializer,
     UserSerializer,
@@ -355,3 +356,37 @@ def asset_detail_view(request, slug):
         }
     )
     return Response(data)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def create_asset_view(request):
+    """Add a new asset purchase to the authenticated user's portfolio."""
+    serializer = OnboardingAssetInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    item = serializer.validated_data
+
+    ticker = item["ticker"].strip().upper()
+    snapshot = fetch_ticker_info(ticker) or {}
+    if snapshot:
+        snapshot["fetched_at"] = timezone.now().isoformat()
+
+    asset_name = (item.get("name") or snapshot.get("name") or ticker).strip()
+    asset = PortfolioAsset.objects.create(
+        user=request.user,
+        ticker=ticker,
+        name=asset_name[:120],
+        asset_type=item["asset_type"],
+        quantity=item["quantity"],
+        purchase_price=item["purchase_price"],
+        purchase_date=item.get("purchase_date"),
+        notes=item.get("notes", ""),
+        market_snapshot=snapshot,
+    )
+    if item["asset_type"] == PortfolioAsset.AssetType.STOCK:
+        sync_stock_history(ticker)
+
+    return Response(
+        PortfolioAssetSerializer(asset).data,
+        status=status.HTTP_201_CREATED,
+    )

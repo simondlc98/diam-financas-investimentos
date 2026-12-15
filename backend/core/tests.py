@@ -264,3 +264,30 @@ class SharedStockHistoryTests(APITestCase):
         # Second call on the same day uses cached DB rows without calling yfinance
         self.assertFalse(sync_stock_history("AAPL"))
         self.assertEqual(mock_yf_ticker.call_count, 1)
+
+    @patch("core.views.fetch_ticker_info")
+    def test_create_asset_endpoint_persists_tradingview_symbol(self, mock_fetch):
+        mock_fetch.return_value = {
+            "ticker": "ETH-USD",
+            "name": "Ethereum USD",
+            "current_price": 3200.0,
+            "currency": "USD",
+        }
+        user = User.objects.create_user(username="diogo", password="password123")
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        res = self.client.post(
+            reverse("asset-create"),
+            {
+                "ticker": "ETH-USD",
+                "asset_type": "crypto",
+                "quantity": "1.5",
+                "purchase_price": "3000.00",
+                "notes": "Compra via dashboard",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["tradingview_symbol"], "COINBASE:ETHUSD")
+        self.assertEqual(res.data["name"], "Ethereum USD")
