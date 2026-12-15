@@ -94,8 +94,12 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
           </Alert>
         )}
         <div className="fintrack-muted small mb-3">
-          Baseado nas tuas {data.tickers_count} ações em carteira (histórico até{' '}
-          {formatDate(data.history_last_date)}).
+          Baseado nas tuas {data.tickers_count} ações em carteira (histórico de{' '}
+          {formatDate(data.history_start_date)} até {formatDate(data.history_last_date)}
+          {data.history_truncated_by
+            ? ` · janela limitada por ${formatTicker(data.history_truncated_by)}`
+            : ''}
+          ).
         </div>
 
         <Row className="g-3 mb-4">
@@ -185,7 +189,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                 <div className="fintrack-label">PREVISÃO PARA DAQUI A 1 ANO</div>
                 <span className="fintrack-muted small">
-                  Capital base:{' '}
+                  Capital atual:{' '}
                   <strong className="text-white">
                     {formatNumber(data.simulation.initial_capital)}
                   </strong>

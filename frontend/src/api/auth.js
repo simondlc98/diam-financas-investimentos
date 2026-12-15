@@ -64,11 +64,29 @@ function extractErrorMessage(data, statusCode) {
   return translateStatusFallback(statusCode)
 }
 
+function getCookie(name) {
+  const prefix = `${name}=`
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim()
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length))
+    }
+  }
+  return null
+}
+
 async function request(path, options = {}) {
   const { includeAuth = true, ...fetchOptions } = options
+  const method = (fetchOptions.method || 'GET').toUpperCase()
   const headers = {
     'Content-Type': 'application/json',
     ...fetchOptions.headers,
+  }
+  if (!['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method)) {
+    const csrfToken = getCookie('csrftoken')
+    if (csrfToken) {
+      headers['X-CSRFToken'] = csrfToken
+    }
   }
 
   let response
