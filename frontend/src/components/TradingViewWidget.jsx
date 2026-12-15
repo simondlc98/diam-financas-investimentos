@@ -33,7 +33,9 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     <div
       className="tradingview-widget-container"
       ref={containerRef}
-      style={height ? { height: `${height}px` } : undefined}
+      style={
+        height ? { height: `${height}px`, overflow: 'hidden' } : undefined
+      }
     />
   )
 }
@@ -230,11 +232,12 @@ export function TradingViewTickerTape({ symbols }) {
   return (
     <TradingViewWidget
       scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js"
+      height={46}
       config={{
         symbols,
         showSymbolLogo: true,
         isTransparent: true,
-        displayMode: 'adaptive',
+        displayMode: 'compact',
         colorTheme: 'dark',
         locale: 'pt',
       }}
