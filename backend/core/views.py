@@ -283,7 +283,9 @@ def asset_detail_view(request, slug):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    positions = PortfolioAsset.objects.filter(user=request.user, ticker=asset.ticker)
+    positions = PortfolioAsset.objects.filter(user=request.user, ticker=asset.ticker).order_by(
+        "id"
+    )
     total_quantity = sum((p.quantity for p in positions), Decimal("0"))
     total_invested = sum((p.quantity * p.purchase_price for p in positions), Decimal("0"))
     avg_purchase_price = (
@@ -307,6 +309,25 @@ def asset_detail_view(request, slug):
     pnl = current_value - total_invested
     pnl_pct = (pnl / total_invested * Decimal("100")) if total_invested > 0 else Decimal("0")
 
+    purchases = []
+    for p in positions:
+        p_invested = p.quantity * p.purchase_price
+        p_current = p.quantity * current_price
+        p_pnl = p_current - p_invested
+        p_pnl_pct = (p_pnl / p_invested * Decimal("100")) if p_invested > 0 else Decimal("0")
+        purchases.append(
+            {
+                "id": p.id,
+                "quantity": f"{p.quantity:.8f}".rstrip("0").rstrip("."),
+                "purchase_price": f"{p.purchase_price:.4f}",
+                "invested_value": f"{p_invested:.2f}",
+                "current_value": f"{p_current:.2f}",
+                "profit_loss": f"{p_pnl:.2f}",
+                "profit_loss_pct": f"{p_pnl_pct:.2f}",
+                "notes": p.notes,
+            }
+        )
+
     last_synced_date = None
     if asset.asset_type == PortfolioAsset.AssetType.STOCK:
         sync_stock_history(asset.ticker)
@@ -327,6 +348,7 @@ def asset_detail_view(request, slug):
             "currency": (live_quote or saved_snapshot).get("currency") or "USD",
             "last_synced_date": last_synced_date,
             "tradingview_symbol": to_tradingview_symbol(asset.ticker, asset.asset_type),
+            "purchases": purchases,
         }
     )
     return Response(data)

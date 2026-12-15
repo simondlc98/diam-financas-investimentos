@@ -199,6 +199,9 @@ class OnboardingAndDashboardTests(APITestCase):
         self.assertEqual(res_b.data["invested_value"], "45000.00")
         self.assertEqual(res_b.data["current_value"], "60000.00")
         self.assertEqual(res_b.data["profit_loss"], "15000.00")
+        self.assertEqual(len(res_b.data["purchases"]), 2)
+        self.assertEqual(res_b.data["purchases"][0]["purchase_price"], "40000.0000")
+        self.assertEqual(res_b.data["purchases"][1]["purchase_price"], "50000.0000")
         self.assertIsNone(res_b.data["last_synced_date"])
 
         token_a = Token.objects.create(user=user_a)
