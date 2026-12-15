@@ -95,7 +95,11 @@ function App() {
           path="/dashboard"
           element={
             <ProtectedRoute user={user} requireOnboardingCompleted>
-              <DashboardPage user={user} onLogout={handleLogout} />
+              <DashboardPage
+                user={user}
+                onLogout={handleLogout}
+                onUserUpdated={setUser}
+              />
             </ProtectedRoute>
           }
         />
@@ -103,7 +107,11 @@ function App() {
           path="/ativos/:slug"
           element={
             <ProtectedRoute user={user} requireOnboardingCompleted>
-              <AssetDetailPage user={user} onLogout={handleLogout} />
+              <AssetDetailPage
+                user={user}
+                onLogout={handleLogout}
+                onUserUpdated={setUser}
+              />
             </ProtectedRoute>
           }
         />

@@ -12,13 +12,12 @@ import {
   Modal,
   ModalBody,
   ModalHeader,
-  Navbar,
-  NavbarBrand,
   Row,
   Spinner,
   Table,
 } from 'reactstrap'
 import { getAssetDetail } from '../api/auth'
+import AppNavbar from '../components/AppNavbar'
 import {
   TradingViewAdvancedChart,
   TradingViewCompanyProfile,
@@ -33,7 +32,7 @@ const ASSET_TYPE_LABELS = {
   other: { text: 'Outros Ativos', color: 'primary' },
 }
 
-function AssetDetailPage({ user, onLogout }) {
+function AssetDetailPage({ user, onLogout, onUserUpdated }) {
   const { slug } = useParams()
   const [asset, setAsset] = useState(null)
   const [showPurchases, setShowPurchases] = useState(false)
@@ -69,21 +68,7 @@ function AssetDetailPage({ user, onLogout }) {
 
   return (
     <div className="min-vh-100">
-      <Navbar className="fintrack-header py-3">
-        <Container className="d-flex justify-content-between align-items-center">
-          <NavbarBrand tag={Link} to="/dashboard" className="fintrack-logo mb-0">
-            Fin<span>Track</span>
-          </NavbarBrand>
-          <div className="d-flex align-items-center gap-3">
-            <span className="fintrack-muted small">
-              Sessão: <strong className="text-white">{user.username}</strong>
-            </span>
-            <Button size="sm" className="fintrack-btn-outline" onClick={onLogout}>
-              Terminar sessão
-            </Button>
-          </div>
-        </Container>
-      </Navbar>
+      <AppNavbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />
 
       <Container className="py-4">
         <div className="mb-3">

@@ -103,6 +103,13 @@ export function getMe() {
   return request('/auth/me/')
 }
 
+export function updateMe(payload) {
+  return request('/auth/me/', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function getMarketSuggestions() {
   return request('/market/suggestions/')
 }

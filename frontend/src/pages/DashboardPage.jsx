@@ -17,8 +17,6 @@ import {
   Modal,
   ModalBody,
   ModalHeader,
-  Navbar,
-  NavbarBrand,
   Row,
   Spinner,
 } from 'reactstrap'
@@ -28,6 +26,7 @@ import {
   getMarketQuote,
   getMarketSuggestions,
 } from '../api/auth'
+import AppNavbar from '../components/AppNavbar'
 import { TradingViewSingleTicker } from '../components/TradingViewWidget'
 
 const ASSET_TYPE_LABELS = {
@@ -42,10 +41,9 @@ const RISK_LABELS = {
   aggressive: 'Agressivo',
 }
 
-function DashboardPage({ user, onLogout }) {
+function DashboardPage({ user, onLogout, onUserUpdated }) {
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [loggingOut, setLoggingOut] = useState(false)
   const [error, setError] = useState('')
 
   const [modalOpen, setModalOpen] = useState(false)
@@ -85,7 +83,7 @@ function DashboardPage({ user, onLogout }) {
     return () => {
       active = false
     }
-  }, [])
+  }, [user.risk_profile])
 
   function openAddModal() {
     setModalOpen(true)
@@ -153,12 +151,6 @@ function DashboardPage({ user, onLogout }) {
     }
   }
 
-  async function handleLogoutClick() {
-    setLoggingOut(true)
-    await onLogout()
-    setLoggingOut(false)
-  }
-
   const summary = dashboard?.summary || {
     total_value: '0.00',
     total_invested: '0.00',
@@ -173,27 +165,7 @@ function DashboardPage({ user, onLogout }) {
 
   return (
     <div className="min-vh-100">
-      <Navbar className="fintrack-header py-3">
-        <Container className="d-flex justify-content-between align-items-center">
-          <NavbarBrand tag={Link} to="/dashboard" className="fintrack-logo mb-0">
-            Fin<span>Track</span>
-          </NavbarBrand>
-          <div className="d-flex align-items-center gap-3">
-            <span className="fintrack-muted small">
-              Sessão:{' '}
-              <strong className="text-white">{user.username}</strong>
-            </span>
-            <Button
-              size="sm"
-              className="fintrack-btn-outline"
-              onClick={handleLogoutClick}
-              disabled={loggingOut}
-            >
-              {loggingOut ? <Spinner size="sm" /> : 'Terminar sessão'}
-            </Button>
-          </div>
-        </Container>
-      </Navbar>
+      <AppNavbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />
 
       <Container className="py-4 px-3 px-md-4">
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
