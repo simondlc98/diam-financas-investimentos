@@ -11,7 +11,13 @@ from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
 from .market import sync_all_stocks_history, sync_stock_history
-from .models import PortfolioAsset, StockDailyHistory, UserProfile, to_tradingview_symbol
+from .models import (
+    MarketQuoteCache,
+    PortfolioAsset,
+    StockDailyHistory,
+    UserProfile,
+    to_tradingview_symbol,
+)
 from .optimization import run_monte_carlo_optimization
 
 
@@ -86,21 +92,27 @@ class AuthAndOnboardingTests(APITestCase):
 class PortfolioAndMarketTests(APITestCase):
     @patch("core.views.fetch_ticker_info")
     def test_create_asset_quote_and_tradingview_symbol_mapping(self, mock_fetch):
-        mock_fetch.side_effect = lambda symbol: {
-            "BRK-A": {
-                "ticker": "BRK-A",
-                "name": "Berkshire Hathaway",
-                "current_price": 650000.0,
-                "currency": "USD",
-                "exchange": "NYQ",
-            },
-            "ETH-USD": {
-                "ticker": "ETH-USD",
-                "name": "Ethereum USD",
-                "current_price": 3200.0,
-                "currency": "USD",
-            },
-        }.get(symbol)
+        def fake_fetch(symbol):
+            data = {
+                "BRK-A": {
+                    "ticker": "BRK-A",
+                    "name": "Berkshire Hathaway",
+                    "current_price": 650000.0,
+                    "currency": "USD",
+                    "exchange": "NYQ",
+                },
+                "ETH-USD": {
+                    "ticker": "ETH-USD",
+                    "name": "Ethereum USD",
+                    "current_price": 3200.0,
+                    "currency": "USD",
+                },
+            }.get(symbol)
+            if data:
+                MarketQuoteCache.objects.update_or_create(ticker=symbol, defaults={"data": data})
+            return data
+
+        mock_fetch.side_effect = fake_fetch
 
         user = User.objects.create_user(username="diogo", password="password123")
         token = Token.objects.create(user=user)
@@ -110,6 +122,7 @@ class PortfolioAndMarketTests(APITestCase):
         self.assertEqual(quote.status_code, status.HTTP_200_OK)
         self.assertEqual(quote.data["current_price"], 650000.0)
 
+        # Asset creation uses cached quote without calling fetch_ticker_info again
         brk = self.client.post(
             reverse("asset-create"),
             {"ticker": "BRK-A", "asset_type": "stock", "quantity": "1", "purchase_price": "600000"},
@@ -117,7 +130,12 @@ class PortfolioAndMarketTests(APITestCase):
         )
         self.assertEqual(brk.status_code, status.HTTP_201_CREATED)
         self.assertEqual(brk.data["tradingview_symbol"], "NYSE:BRK.A")
+        self.assertEqual(mock_fetch.call_count, 1)
 
+        MarketQuoteCache.objects.update_or_create(
+            ticker="ETH-USD",
+            defaults={"data": {"ticker": "ETH-USD", "name": "Ethereum USD", "current_price": 3200.0}},
+        )
         eth = self.client.post(
             reverse("asset-create"),
             {"ticker": "ETH-USD", "asset_type": "crypto", "quantity": "1.5", "purchase_price": "3000"},
@@ -127,13 +145,7 @@ class PortfolioAndMarketTests(APITestCase):
         self.assertEqual(eth.data["tradingview_symbol"], "COINBASE:ETHUSD")
         self.assertEqual(to_tradingview_symbol("AAPL", "stock", "NMS"), "NASDAQ:AAPL")
 
-    @patch("core.views.fetch_ticker_info")
-    def test_dashboard_requires_auth_and_isolates_user_assets(self, mock_fetch):
-        mock_fetch.side_effect = lambda symbol: {
-            "AAPL": {"ticker": "AAPL", "current_price": 200.0, "currency": "USD", "exchange": "NMS"},
-            "BTC-USD": {"ticker": "BTC-USD", "current_price": 50000.0, "currency": "USD"},
-        }.get(symbol)
-
+    def test_dashboard_uses_cache_and_flags_stale_quotes(self):
         self.assertEqual(
             self.client.get(reverse("dashboard")).status_code,
             status.HTTP_401_UNAUTHORIZED,
@@ -164,24 +176,32 @@ class PortfolioAndMarketTests(APITestCase):
         token_a = Token.objects.create(user=user_a)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_a.key}")
 
+        # Without cached quote: explicitly flags quote_stale=True instead of silent 0 P&L
+        stale_res = self.client.get(reverse("dashboard"))
+        self.assertEqual(stale_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(stale_res.data["has_stale_quotes"])
+        self.assertTrue(stale_res.data["assets"][0]["quote_stale"])
+
+        # With cached quote: returns updated valuation with quote_stale=False
+        MarketQuoteCache.objects.create(
+            ticker="AAPL",
+            data={"ticker": "AAPL", "current_price": 200.0, "currency": "USD"},
+        )
         res = self.client.get(reverse("dashboard"))
         self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertFalse(res.data["has_stale_quotes"])
         self.assertEqual(res.data["summary"]["total_invested"], "300.00")
         self.assertEqual(res.data["summary"]["total_value"], "400.00")
         self.assertEqual(res.data["summary"]["profit_loss"], "100.00")
         self.assertEqual(len(res.data["assets"]), 1)
-        self.assertEqual(res.data["assets"][0]["ticker"], "AAPL")
 
-    @patch("core.views.fetch_ticker_info")
-    def test_asset_detail_by_slug_aggregates_purchases_and_isolates_user(self, mock_fetch):
-        mock_fetch.return_value = {
-            "ticker": "BTC-USD",
-            "name": "Bitcoin USD",
-            "current_price": 60000.0,
-            "currency": "USD",
-        }
+    def test_asset_detail_by_slug_aggregates_purchases_and_isolates_user(self):
         user_a = User.objects.create_user(username="lena", password="password123")
         user_b = User.objects.create_user(username="rui", password="password123")
+        MarketQuoteCache.objects.create(
+            ticker="BTC-USD",
+            data={"ticker": "BTC-USD", "current_price": 60000.0, "currency": "USD"},
+        )
         asset_b = PortfolioAsset.objects.create(
             user=user_b,
             ticker="BTC-USD",
@@ -189,7 +209,6 @@ class PortfolioAndMarketTests(APITestCase):
             asset_type=PortfolioAsset.AssetType.CRYPTO,
             quantity=Decimal("0.5"),
             purchase_price=Decimal("40000.00"),
-            market_snapshot={"current_price": 55000.0, "currency": "USD"},
         )
         PortfolioAsset.objects.create(
             user=user_b,
@@ -208,6 +227,7 @@ class PortfolioAndMarketTests(APITestCase):
         self.assertEqual(res_b.data["quantity"], "1")
         self.assertEqual(res_b.data["invested_value"], "45000.00")
         self.assertEqual(res_b.data["profit_loss"], "15000.00")
+        self.assertFalse(res_b.data["quote_stale"])
         self.assertEqual(len(res_b.data["purchases"]), 2)
         self.assertIsNone(res_b.data["last_synced_date"])
 

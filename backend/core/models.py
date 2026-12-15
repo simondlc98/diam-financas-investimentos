@@ -162,6 +162,15 @@ class StockSyncMetadata(models.Model):
         return f"{self.ticker} (último sync: {self.last_synced_date})"
 
 
+class MarketQuoteCache(models.Model):
+    ticker = models.CharField(max_length=20, unique=True)
+    data = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.ticker} (cache: {self.updated_at})"
+
+
 class StockDailyHistory(models.Model):
     ticker = models.CharField(max_length=20, db_index=True)
     date = models.DateField()

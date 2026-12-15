@@ -78,7 +78,7 @@ def run_monte_carlo_optimization(
     num_portfolios=3000,
     periods_per_year=252,
     risk_free_rate=0.0,
-    sync_missing=True,
+    sync_missing=False,
 ):
     """Run vectorized Monte Carlo optimization and pick the portfolio aligned with risk_profile."""
     clean_tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))

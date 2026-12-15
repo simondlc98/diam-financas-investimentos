@@ -11,10 +11,16 @@ from rest_framework.response import Response
 from .market import (
     SUGGESTED_ASSETS,
     fetch_ticker_info,
+    get_cached_quote,
     sync_stock_history,
+)
+from .models import (
+    MarketQuoteCache,
+    PortfolioAsset,
+    StockSyncMetadata,
+    UserProfile,
     to_tradingview_symbol,
 )
-from .models import PortfolioAsset, StockSyncMetadata, UserProfile
 from .optimization import optimize_for_user
 from .serializers import (
     CompleteOnboardingSerializer,
@@ -135,13 +141,11 @@ def complete_onboarding_view(request):
     with transaction.atomic():
         for item in serializer.validated_data["assets"]:
             ticker = item["ticker"].strip().upper()
-            snapshot = fetch_ticker_info(ticker) or {}
-            if snapshot:
-                snapshot["fetched_at"] = timezone.now().isoformat()
+            snapshot = get_cached_quote(ticker) or {}
             PortfolioAsset.objects.create(
                 user=request.user,
                 ticker=ticker,
-                name=(item.get("name") or ticker).strip(),
+                name=(item.get("name") or snapshot.get("name") or ticker).strip()[:120],
                 asset_type=item["asset_type"],
                 quantity=item["quantity"],
                 purchase_price=item["purchase_price"],
@@ -149,8 +153,6 @@ def complete_onboarding_view(request):
                 notes=item.get("notes", ""),
                 market_snapshot=snapshot,
             )
-            if item["asset_type"] == PortfolioAsset.AssetType.STOCK:
-                sync_stock_history(ticker)
 
         profile.risk_profile = serializer.validated_data["risk_profile"]
         profile.onboarding_completed = True
@@ -187,12 +189,25 @@ def get_risk_labels():
     ]
 
 
+def _resolve_cached_price(asset, cached_quote_map, avg_price):
+    """Resolve price from local cache/snapshot without external network calls."""
+    quote = cached_quote_map.get(asset.ticker) or (asset.market_snapshot or {})
+    if quote.get("current_price") is not None:
+        return (
+            Decimal(str(quote["current_price"])),
+            quote,
+            False,
+            quote.get("fetched_at"),
+        )
+    return avg_price, None, True, None
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_view(request):
-    """Return portfolio summary, yfinance-enriched assets, and decision insight for request.user."""
+    """Return portfolio summary and assets strictly from local DB cache (no sync yfinance calls)."""
     profile = get_or_create_profile(request.user)
-    user_assets = PortfolioAsset.objects.filter(user=request.user)
+    user_assets = list(PortfolioAsset.objects.filter(user=request.user))
 
     total_invested = Decimal("0")
     total_current = Decimal("0")
@@ -215,6 +230,12 @@ def dashboard_view(request):
         entry["quantity"] += asset.quantity
         entry["invested"] += asset.quantity * asset.purchase_price
 
+    cached_quote_map = {
+        c.ticker: c.data
+        for c in MarketQuoteCache.objects.filter(ticker__in=list(grouped.keys()))
+    }
+
+    has_stale_quotes = False
     enriched_assets = []
     for ticker, group in grouped.items():
         asset = group["primary"]
@@ -222,18 +243,11 @@ def dashboard_view(request):
         invested = group["invested"]
         avg_price = (invested / qty) if qty > 0 else Decimal("0")
 
-        quote = fetch_ticker_info(ticker)
-        if quote and quote.get("current_price") is not None:
-            current_price = Decimal(str(quote["current_price"]))
-            snapshot = dict(quote)
-            snapshot["fetched_at"] = timezone.now().isoformat()
-            asset.market_snapshot = snapshot
-            asset.save(update_fields=["market_snapshot"])
-        elif asset.market_snapshot.get("current_price") is not None:
-            current_price = Decimal(str(asset.market_snapshot["current_price"]))
-            quote = asset.market_snapshot
-        else:
-            current_price = avg_price
+        current_price, quote, is_stale, updated_at = _resolve_cached_price(
+            asset, cached_quote_map, avg_price
+        )
+        if is_stale:
+            has_stale_quotes = True
 
         current_value = qty * current_price
         pnl = current_value - invested
@@ -253,6 +267,8 @@ def dashboard_view(request):
                 "current_value": f"{current_value:.2f}",
                 "profit_loss": f"{pnl:.2f}",
                 "profit_loss_pct": f"{pnl_pct:.2f}",
+                "quote_stale": is_stale,
+                "quote_updated_at": updated_at,
                 "tradingview_symbol": asset.tradingview_symbol
                 or to_tradingview_symbol(asset.ticker, asset.asset_type),
                 "market": quote,
@@ -288,6 +304,7 @@ def dashboard_view(request):
                 "crypto": f"{crypto_val:.2f}",
                 "other": f"{by_type[PortfolioAsset.AssetType.OTHER]:.2f}",
             },
+            "has_stale_quotes": has_stale_quotes,
             "decision_insight": insight,
             "assets": enriched_assets,
         }
@@ -297,7 +314,7 @@ def dashboard_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def asset_detail_view(request, slug):
-    """Return combined open position for a ticker and last yfinance historical sync date."""
+    """Return combined open position from local cache without synchronous network calls."""
     asset = PortfolioAsset.objects.filter(user=request.user, slug=slug).first()
     if not asset:
         return Response(
@@ -314,18 +331,11 @@ def asset_detail_view(request, slug):
         (total_invested / total_quantity) if total_quantity > 0 else Decimal("0")
     )
 
-    saved_snapshot = dict(asset.market_snapshot or {})
-    live_quote = fetch_ticker_info(asset.ticker)
-    if live_quote and live_quote.get("current_price") is not None:
-        updated_snapshot = dict(live_quote)
-        updated_snapshot["fetched_at"] = timezone.now().isoformat()
-        asset.market_snapshot = updated_snapshot
-        asset.save(update_fields=["market_snapshot"])
-        current_price = Decimal(str(live_quote["current_price"]))
-    elif saved_snapshot.get("current_price") is not None:
-        current_price = Decimal(str(saved_snapshot["current_price"]))
-    else:
-        current_price = avg_purchase_price
+    cached_quote = get_cached_quote(asset.ticker)
+    cached_map = {asset.ticker: cached_quote} if cached_quote else {}
+    current_price, quote, is_stale, updated_at = _resolve_cached_price(
+        asset, cached_map, avg_purchase_price
+    )
 
     current_value = total_quantity * current_price
     pnl = current_value - total_invested
@@ -352,7 +362,6 @@ def asset_detail_view(request, slug):
 
     last_synced_date = None
     if asset.asset_type == PortfolioAsset.AssetType.STOCK:
-        sync_stock_history(asset.ticker)
         meta = StockSyncMetadata.objects.filter(ticker=asset.ticker).first()
         if meta and meta.last_synced_date:
             last_synced_date = meta.last_synced_date.isoformat()
@@ -367,7 +376,9 @@ def asset_detail_view(request, slug):
             "current_value": f"{current_value:.2f}",
             "profit_loss": f"{pnl:.2f}",
             "profit_loss_pct": f"{pnl_pct:.2f}",
-            "currency": (live_quote or saved_snapshot).get("currency") or "USD",
+            "currency": (quote or {}).get("currency") or "USD",
+            "quote_stale": is_stale,
+            "quote_updated_at": updated_at,
             "last_synced_date": last_synced_date,
             "tradingview_symbol": asset.tradingview_symbol
             or to_tradingview_symbol(asset.ticker, asset.asset_type),
@@ -380,15 +391,13 @@ def asset_detail_view(request, slug):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_asset_view(request):
-    """Add a new asset purchase to the authenticated user's portfolio."""
+    """Add a new asset purchase using local cached quote (no synchronous network calls)."""
     serializer = OnboardingAssetInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     item = serializer.validated_data
 
     ticker = item["ticker"].strip().upper()
-    snapshot = fetch_ticker_info(ticker) or {}
-    if snapshot:
-        snapshot["fetched_at"] = timezone.now().isoformat()
+    snapshot = get_cached_quote(ticker) or {}
 
     asset_name = (item.get("name") or snapshot.get("name") or ticker).strip()
     asset = PortfolioAsset.objects.create(
@@ -402,13 +411,34 @@ def create_asset_view(request):
         notes=item.get("notes", ""),
         market_snapshot=snapshot,
     )
-    if item["asset_type"] == PortfolioAsset.AssetType.STOCK:
-        sync_stock_history(ticker)
 
     return Response(
         PortfolioAssetSerializer(asset).data,
         status=status.HTTP_201_CREATED,
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def market_refresh_view(request):
+    """Explicitly refresh cached quotes and daily stock history for the user's portfolio."""
+    user_assets = PortfolioAsset.objects.filter(user=request.user)
+    seen = {}
+    for asset in user_assets:
+        seen.setdefault(asset.ticker, asset.asset_type)
+
+    refreshed = []
+    failed = []
+    for ticker, asset_type in seen.items():
+        quote = fetch_ticker_info(ticker)
+        if quote:
+            refreshed.append(ticker)
+        else:
+            failed.append(ticker)
+        if asset_type == PortfolioAsset.AssetType.STOCK:
+            sync_stock_history(ticker)
+
+    return Response({"refreshed": refreshed, "failed": failed})
 
 
 @api_view(["GET"])

@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import (
+    MarketQuoteCache,
     PortfolioAsset,
     StockDailyHistory,
     StockSyncMetadata,
@@ -98,7 +99,7 @@ def fetch_ticker_info(raw_ticker):
                 ((current_price - previous_close) / previous_close) * 100, 2
             )
 
-        return {
+        data = {
             "ticker": symbol,
             "name": info.get("shortName") or info.get("longName") or symbol,
             "current_price": round(current_price, 4),
@@ -111,9 +112,26 @@ def fetch_ticker_info(raw_ticker):
             "pe_ratio": _safe_float(info.get("trailingPE")),
             "fifty_two_week_high": _safe_float(info.get("fiftyTwoWeekHigh")),
             "fifty_two_week_low": _safe_float(info.get("fiftyTwoWeekLow")),
+            "fetched_at": timezone.now().isoformat(),
         }
+        MarketQuoteCache.objects.update_or_create(
+            ticker=symbol,
+            defaults={"data": data},
+        )
+        return data
     except Exception:
         return None
+
+
+def get_cached_quote(raw_ticker):
+    """Read a ticker quote strictly from local DB cache without external calls."""
+    symbol = (raw_ticker or "").strip().upper()
+    if not symbol:
+        return None
+    cached = MarketQuoteCache.objects.filter(ticker=symbol).first()
+    if cached and cached.data:
+        return dict(cached.data)
+    return None
 
 
 def _to_decimal(value, default="0.0000"):
