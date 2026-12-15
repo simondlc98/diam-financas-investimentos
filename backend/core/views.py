@@ -15,6 +15,7 @@ from .market import (
     to_tradingview_symbol,
 )
 from .models import PortfolioAsset, StockSyncMetadata, UserProfile
+from .optimization import optimize_for_user
 from .serializers import (
     CompleteOnboardingSerializer,
     LoginSerializer,
@@ -408,3 +409,28 @@ def create_asset_view(request):
         PortfolioAssetSerializer(asset).data,
         status=status.HTTP_201_CREATED,
     )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def portfolio_optimize_view(request):
+    """Run Monte Carlo portfolio optimization aligned with the user's risk profile."""
+    profile = get_or_create_profile(request.user)
+    requested_risk = request.query_params.get("risk_profile")
+    valid_risks = {choice[0] for choice in UserProfile.RiskProfile.choices}
+    risk_profile = (
+        requested_risk if requested_risk in valid_risks else profile.risk_profile
+    )
+    mode = request.query_params.get("mode", "auto")
+    if mode not in {"auto", "portfolio", "suggestions"}:
+        mode = "auto"
+
+    result = optimize_for_user(request.user, risk_profile=risk_profile, mode=mode)
+    if not result:
+        return Response(
+            {
+                "detail": "Não há dados históricos suficientes de ações para executar a simulação de Monte Carlo."
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(result)

@@ -11,6 +11,7 @@ from .views import (
     market_quote_view,
     market_suggestions_view,
     me_view,
+    portfolio_optimize_view,
     register_view,
 )
 
@@ -24,6 +25,7 @@ urlpatterns = [
     path("market/quote/", market_quote_view, name="market-quote"),
     path("onboarding/complete/", complete_onboarding_view, name="onboarding-complete"),
     path("dashboard/", dashboard_view, name="dashboard"),
+    path("portfolio/optimize/", portfolio_optimize_view, name="portfolio-optimize"),
     path("assets/", create_asset_view, name="asset-create"),
     path("assets/<slug:slug>/", asset_detail_view, name="asset-detail"),
 ]

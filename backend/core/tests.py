@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pandas as pd
 from django.contrib.auth.models import User
 from django.urls import reverse
@@ -11,6 +12,7 @@ from rest_framework.test import APITestCase
 
 from .market import sync_all_stocks_history, sync_stock_history
 from .models import PortfolioAsset, StockDailyHistory, UserProfile
+from .optimization import run_monte_carlo_optimization
 
 
 class AuthAPITests(APITestCase):
@@ -291,3 +293,87 @@ class SharedStockHistoryTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(res.data["tradingview_symbol"], "COINBASE:ETHUSD")
         self.assertEqual(res.data["name"], "Ethereum USD")
+
+
+class MonteCarloOptimizationTests(APITestCase):
+    def _seed_stock_history(self):
+        dates = pd.bdate_range(start="2026-01-02", periods=60)
+        rng = np.random.default_rng(7)
+        # 3 stocks with distinct volatility/return profiles
+        profiles = {
+            "PG": (0.0004, 0.005, 150.0),
+            "AAPL": (0.0010, 0.015, 180.0),
+            "NVDA": (0.0022, 0.032, 120.0),
+        }
+        rows = []
+        for ticker, (mu, sigma, start_price) in profiles.items():
+            price = start_price
+            for d in dates:
+                ret = rng.normal(mu, sigma)
+                price = max(1.0, price * (1.0 + ret))
+                rows.append(
+                    StockDailyHistory(
+                        ticker=ticker,
+                        date=d.date(),
+                        open_price=Decimal(f"{price:.4f}"),
+                        high_price=Decimal(f"{price:.4f}"),
+                        low_price=Decimal(f"{price:.4f}"),
+                        close_price=Decimal(f"{price:.4f}"),
+                        volume=100000,
+                    )
+                )
+        StockDailyHistory.objects.bulk_create(rows)
+
+    def test_monte_carlo_aligns_with_risk_profile_and_simulates_t_student(self):
+        self._seed_stock_history()
+        cons = run_monte_carlo_optimization(
+            ["PG", "AAPL", "NVDA"], risk_profile="conservative", sync_missing=False
+        )
+        mod = run_monte_carlo_optimization(
+            ["PG", "AAPL", "NVDA"], risk_profile="moderate", sync_missing=False
+        )
+        agg = run_monte_carlo_optimization(
+            ["PG", "AAPL", "NVDA"], risk_profile="aggressive", sync_missing=False
+        )
+
+        self.assertIsNotNone(cons)
+        self.assertLessEqual(
+            cons["recommended"]["volatility_pct"],
+            mod["recommended"]["volatility_pct"],
+        )
+        self.assertGreaterEqual(
+            agg["recommended"]["expected_return_pct"],
+            cons["recommended"]["expected_return_pct"],
+        )
+        total_weight = sum(
+            a["suggested_weight_pct"] for a in mod["recommended"]["allocations"]
+        )
+        self.assertAlmostEqual(total_weight, 100.0, delta=0.2)
+        sim = mod["simulation"]
+        self.assertLessEqual(sim["p10"], sim["p50"])
+        self.assertLessEqual(sim["p50"], sim["p90"])
+
+    @patch("core.optimization.sync_stock_history")
+    def test_portfolio_optimize_endpoint_uses_user_risk_profile(self, _mock_sync):
+        self._seed_stock_history()
+        user = User.objects.create_user(username="mc_user", password="password123")
+        UserProfile.objects.create(
+            user=user, risk_profile="conservative", onboarding_completed=True
+        )
+        for ticker in ("PG", "AAPL", "NVDA"):
+            PortfolioAsset.objects.create(
+                user=user,
+                ticker=ticker,
+                name=ticker,
+                asset_type=PortfolioAsset.AssetType.STOCK,
+                quantity=Decimal("5"),
+                purchase_price=Decimal("100.00"),
+            )
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        res = self.client.get(reverse("portfolio-optimize"))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["risk_profile"], "conservative")
+        self.assertEqual(res.data["source"], "portfolio")
+        self.assertEqual(len(res.data["recommended"]["allocations"]), 3)
