@@ -134,15 +134,13 @@ function AssetDetailPage({ user, onLogout }) {
               <Card className="fintrack-card mb-4">
                 <CardHeader className="bg-transparent border-bottom fw-semibold py-3 d-flex justify-content-between align-items-center">
                   <span>Posição aberta</span>
-                  {asset.purchases?.length > 0 && (
+                  {asset.purchases?.length >= 2 && (
                     <Button
                       size="sm"
                       className="fintrack-btn-outline"
                       onClick={() => setShowPurchases((prev) => !prev)}
                     >
-                      {showPurchases
-                        ? 'Ocultar compras'
-                        : `Discriminar compras (${asset.purchases.length})`}
+                      {showPurchases ? 'Ocultar' : 'Ver todas'}
                     </Button>
                   )}
                 </CardHeader>
