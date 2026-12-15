@@ -254,7 +254,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                         {quote.current_price} {quote.currency}
                       </div>
                       {quote.day_change_pct !== null && (
-                        <div className={`small ${quote.day_change_pct >= 0 ? 'fintrack-green' : 'fintrack-yellow'}`}>
+                        <div className={`small ${quote.day_change_pct >= 0 ? 'fintrack-green' : 'fintrack-red'}`}>
                           Dia: {quote.day_change_pct >= 0 ? '+' : ''}
                           {quote.day_change_pct}%
                         </div>

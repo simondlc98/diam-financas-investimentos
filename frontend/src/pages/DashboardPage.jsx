@@ -208,7 +208,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     <div className="fintrack-muted small">Lucro / Prejuízo</div>
                     <h3
                       className={`mt-2 mb-0 ${
-                        pnlPositive ? 'fintrack-green' : 'fintrack-yellow'
+                        pnlPositive ? 'fintrack-green' : 'fintrack-red'
                       }`}
                     >
                       {pnlPositive ? '+' : ''}
@@ -216,7 +216,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     </h3>
                     <div
                       className={`small mt-1 ${
-                        pnlPositive ? 'fintrack-green' : 'fintrack-yellow'
+                        pnlPositive ? 'fintrack-green' : 'fintrack-red'
                       }`}
                     >
                       {pnlPositive ? '+' : ''}
@@ -309,7 +309,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                           </span>
                           <span
                             className={`fw-semibold ${
-                              itemPnlPositive ? 'fintrack-green' : 'fintrack-yellow'
+                              itemPnlPositive ? 'fintrack-green' : 'fintrack-red'
                             }`}
                           >
                             {itemPnlPositive ? '+' : ''}
