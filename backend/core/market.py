@@ -1,17 +1,20 @@
+import logging
 from datetime import timedelta
 from decimal import Decimal
 
 import yfinance as yf
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from .models import (
     MarketQuoteCache,
     PortfolioAsset,
     StockDailyHistory,
     StockSyncMetadata,
-    to_tradingview_symbol,
 )
+
+logger = logging.getLogger(__name__)
 
 QUOTE_TTL = timedelta(minutes=15)
 
@@ -70,12 +73,19 @@ def _safe_float(value):
         return None
 
 
+def _to_decimal(value, default="0.0000"):
+    if value is None:
+        return Decimal(default)
+    try:
+        return Decimal(str(round(float(value), 4)))
+    except (TypeError, ValueError):
+        return Decimal(default)
+
+
 def is_quote_fresh(quote_data):
     """Return True if quote_data has a fetched_at timestamp within QUOTE_TTL."""
     if not quote_data or not quote_data.get("fetched_at"):
         return False
-    from django.utils.dateparse import parse_datetime
-
     dt = parse_datetime(str(quote_data["fetched_at"]))
     if dt is None:
         return False
@@ -141,7 +151,8 @@ def fetch_ticker_info(raw_ticker, force=False):
             defaults={"data": data},
         )
         return data
-    except Exception:
+    except Exception as exc:
+        logger.warning("yfinance quote fetch failed for %s: %s", symbol, exc)
         return None
 
 
@@ -156,80 +167,79 @@ def get_cached_quote(raw_ticker):
     return None
 
 
-def _to_decimal(value, default="0.0000"):
-    if value is None:
-        return Decimal(default)
-    try:
-        return Decimal(str(round(float(value), 4)))
-    except (TypeError, ValueError):
-        return Decimal(default)
-
-
 def sync_stock_history(raw_ticker, force=False):
-    """Fetch and store daily EOD bars for a stock ticker, at most once per day."""
+    """Bulk-upsert daily EOD bars for a stock ticker, filling any gaps since last bar."""
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return False
 
     today = timezone.localdate()
     meta, _ = StockSyncMetadata.objects.get_or_create(ticker=symbol)
-    has_rows = StockDailyHistory.objects.filter(ticker=symbol).exists()
+    latest_row = StockDailyHistory.objects.filter(ticker=symbol).order_by("-date").first()
 
-    if not force and meta.last_synced_date == today and has_rows:
+    if not force and meta.last_synced_date == today and latest_row is not None:
         return False
 
-    period = "5d" if has_rows else "1y"
     try:
-        hist = yf.Ticker(symbol).history(period=period, interval="1d")
-    except Exception:
+        yf_ticker = yf.Ticker(symbol)
+        if latest_row is not None:
+            start_date = latest_row.date - timedelta(days=2)
+            end_date = today + timedelta(days=1)
+            hist = yf_ticker.history(
+                start=start_date.isoformat(),
+                end=end_date.isoformat(),
+                interval="1d",
+            )
+        else:
+            hist = yf_ticker.history(period="1y", interval="1d")
+    except Exception as exc:
+        logger.warning("yfinance history fetch failed for %s: %s", symbol, exc)
         return False
 
     if hist is None or hist.empty:
         return False
 
-    with transaction.atomic():
-        for idx, row in hist.iterrows():
-            bar_date = idx.date() if hasattr(idx, "date") else idx
-            StockDailyHistory.objects.update_or_create(
+    records = []
+    for idx, row in hist.iterrows():
+        bar_date = idx.date() if hasattr(idx, "date") else idx
+        records.append(
+            StockDailyHistory(
                 ticker=symbol,
                 date=bar_date,
-                defaults={
-                    "open_price": _to_decimal(row.get("Open")),
-                    "high_price": _to_decimal(row.get("High")),
-                    "low_price": _to_decimal(row.get("Low")),
-                    "close_price": _to_decimal(row.get("Close")),
-                    "volume": int(row.get("Volume") or 0),
-                },
+                open_price=_to_decimal(row.get("Open")),
+                high_price=_to_decimal(row.get("High")),
+                low_price=_to_decimal(row.get("Low")),
+                close_price=_to_decimal(row.get("Close")),
+                volume=int(row.get("Volume") or 0),
             )
+        )
+
+    with transaction.atomic():
+        StockDailyHistory.objects.bulk_create(
+            records,
+            update_conflicts=True,
+            unique_fields=["ticker", "date"],
+            update_fields=[
+                "open_price",
+                "high_price",
+                "low_price",
+                "close_price",
+                "volume",
+            ],
+        )
         meta.last_synced_date = today
         meta.save(update_fields=["last_synced_date", "updated_at"])
 
     return True
 
 
-def get_stock_history(raw_ticker, limit=365):
-    """Return shared daily EOD history for a stock ticker."""
-    symbol = (raw_ticker or "").strip().upper()
-    if not symbol:
-        return []
-    qs = StockDailyHistory.objects.filter(ticker=symbol).order_by("-date")[:limit]
-    return [
-        {
-            "date": item.date.isoformat(),
-            "open": float(item.open_price),
-            "high": float(item.high_price),
-            "low": float(item.low_price),
-            "close": float(item.close_price),
-            "volume": item.volume,
-        }
-        for item in reversed(list(qs))
-    ]
-
-
 def sync_all_stocks_history(force=False):
-    """Sync daily EOD history once per unique stock ticker across all portfolios."""
+    """Sync daily EOD history once per unique active stock ticker across all portfolios."""
     tickers = (
-        PortfolioAsset.objects.filter(asset_type=PortfolioAsset.AssetType.STOCK)
+        PortfolioAsset.objects.filter(
+            asset_type=PortfolioAsset.AssetType.STOCK,
+            quantity__gt=0,
+        )
         .values_list("ticker", flat=True)
         .distinct()
     )

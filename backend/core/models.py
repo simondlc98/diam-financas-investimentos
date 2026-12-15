@@ -1,3 +1,5 @@
+import binascii
+import os
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -49,6 +51,26 @@ def to_tradingview_symbol(raw_ticker, asset_type=None, exchange=None):
     return tv_ticker
 
 
+class AuthToken(models.Model):
+    """Multi-device expiring session token stored in HttpOnly cookies."""
+
+    key = models.CharField(max_length=40, primary_key=True)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="auth_tokens",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self.key:
+            self.key = binascii.hexlify(os.urandom(20)).decode()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.user.username} ({self.key[:8]}...)"
+
+
 class UserProfile(models.Model):
     class RiskProfile(models.TextChoices):
         CONSERVATIVE = "conservative", "Conservador"
@@ -94,8 +116,6 @@ class PortfolioAsset(models.Model):
     )
     quantity = models.DecimalField(max_digits=20, decimal_places=8, default=Decimal("0"))
     purchase_price = models.DecimalField(max_digits=20, decimal_places=8, default=Decimal("0"))
-    purchase_date = models.DateField(null=True, blank=True)
-    notes = models.CharField(max_length=255, blank=True, default="")
     market_snapshot = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -104,7 +124,7 @@ class PortfolioAsset(models.Model):
         ordering = ["-created_at", "-id"]
 
     def recalculate_from_operations(self):
-        """Recompute and persist quantity and weighted average buy price from operations."""
+        """Recompute quantity and weighted average buy price chronologically."""
         qty = Decimal("0")
         cost_basis = Decimal("0")
         for op in self.operations.order_by("executed_at", "id"):
@@ -112,11 +132,13 @@ class PortfolioAsset(models.Model):
                 cost_basis += op.quantity * op.unit_price
                 qty += op.quantity
             elif op.operation_type == AssetOperation.OperationType.SELL:
-                if qty > 0:
-                    avg = cost_basis / qty
-                    sold = min(op.quantity, qty)
-                    cost_basis -= sold * avg
-                    qty -= sold
+                if op.quantity > qty:
+                    raise ValueError(
+                        f"Saldo insuficiente na data {op.executed_at.isoformat()} para vender {op.quantity}."
+                    )
+                avg = (cost_basis / qty) if qty > 0 else Decimal("0")
+                cost_basis -= op.quantity * avg
+                qty -= op.quantity
         self.quantity = qty
         self.purchase_price = (cost_basis / qty) if qty > 0 else Decimal("0")
         self.save(update_fields=["quantity", "purchase_price"])
@@ -193,7 +215,7 @@ class MarketQuoteCache(models.Model):
 
 
 class StockDailyHistory(models.Model):
-    ticker = models.CharField(max_length=20, db_index=True)
+    ticker = models.CharField(max_length=20)
     date = models.DateField()
     open_price = models.DecimalField(max_digits=16, decimal_places=4)
     high_price = models.DecimalField(max_digits=16, decimal_places=4)

@@ -1,10 +1,9 @@
 from decimal import Decimal
 
-from django.conf import settings
 from django.db import transaction
+from django.middleware.csrf import get_token
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.authtoken.models import Token
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
@@ -13,10 +12,9 @@ from rest_framework.decorators import (
 )
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
-from .authentication import AUTH_COOKIE_NAME, get_token_ttl, is_token_expired
-
+from .authentication import AUTH_COOKIE_NAME, get_token_ttl
 from .market import (
     SUGGESTED_ASSETS,
     fetch_ticker_info,
@@ -26,6 +24,7 @@ from .market import (
 )
 from .models import (
     AssetOperation,
+    AuthToken,
     MarketQuoteCache,
     PortfolioAsset,
     StockSyncMetadata,
@@ -51,6 +50,18 @@ class LoginThrottle(AnonRateThrottle):
 
 class RegisterThrottle(AnonRateThrottle):
     scope = "auth_register"
+
+
+class MarketQuoteThrottle(UserRateThrottle):
+    scope = "market_quote"
+
+
+class MarketRefreshThrottle(UserRateThrottle):
+    scope = "market_refresh"
+
+
+class OptimizeThrottle(UserRateThrottle):
+    scope = "portfolio_optimize"
 
 
 @api_view(["GET"])
@@ -84,17 +95,13 @@ def register_view(request):
 @permission_classes([AllowAny])
 @throttle_classes([LoginThrottle])
 def login_view(request):
-    """Authenticate an existing Django user and set an expiring HttpOnly cookie."""
+    """Authenticate an existing Django user and set an expiring HttpOnly cookie + CSRF token."""
     serializer = LoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.validated_data["user"]
 
-    token = Token.objects.filter(user=user).first()
-    if token and is_token_expired(token):
-        token.delete()
-        token = None
-    if not token:
-        token = Token.objects.create(user=user)
+    token = AuthToken.objects.create(user=user)
+    get_token(request)
 
     response = Response({"user": UserSerializer(user).data})
     response.set_cookie(
@@ -103,7 +110,7 @@ def login_view(request):
         max_age=int(get_token_ttl().total_seconds()),
         httponly=True,
         samesite="Lax",
-        secure=not settings.DEBUG,
+        secure=request.is_secure(),
     )
     return response
 
@@ -111,8 +118,9 @@ def login_view(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout_view(request):
-    """Invalidate the current user's auth token and clear the HttpOnly cookie."""
-    Token.objects.filter(user=request.user).delete()
+    """Invalidate the current device's auth token and clear the HttpOnly cookie."""
+    if isinstance(request.auth, AuthToken):
+        request.auth.delete()
     response = Response({"detail": "Sessão terminada."})
     response.delete_cookie(AUTH_COOKIE_NAME, samesite="Lax")
     return response
@@ -148,6 +156,7 @@ def market_suggestions_view(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([MarketQuoteThrottle])
 def market_quote_view(request):
     """Fetch live quote and fundamentals for a validated ticker via yfinance."""
     ticker = request.query_params.get("ticker", "").strip().upper()
@@ -183,6 +192,13 @@ def complete_onboarding_view(request):
 
     serializer = CompleteOnboardingSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
+
+    for item in serializer.validated_data["assets"]:
+        if item.get("operation_type") != AssetOperation.OperationType.BUY:
+            return Response(
+                {"detail": "O onboarding só permite registar compras iniciais."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
     with transaction.atomic():
         for item in serializer.validated_data["assets"]:
@@ -376,8 +392,15 @@ def asset_detail_view(request, slug):
     for op in asset.operations.order_by("-executed_at", "-id"):
         op_invested = op.quantity * op.unit_price
         op_current = op.quantity * current_price
-        op_pnl = op_current - op_invested
-        op_pnl_pct = (op_pnl / op_invested * Decimal("100")) if op_invested > 0 else Decimal("0")
+        is_sell = op.operation_type == AssetOperation.OperationType.SELL
+        if is_sell:
+            op_pnl_str = None
+            op_pnl_pct_str = None
+        else:
+            op_pnl = op_current - op_invested
+            op_pnl_pct = (op_pnl / op_invested * Decimal("100")) if op_invested > 0 else Decimal("0")
+            op_pnl_str = f"{op_pnl:.2f}"
+            op_pnl_pct_str = f"{op_pnl_pct:.2f}"
         purchases.append(
             {
                 "id": op.id,
@@ -387,8 +410,8 @@ def asset_detail_view(request, slug):
                 "purchase_price": f"{op.unit_price:.4f}",
                 "invested_value": f"{op_invested:.2f}",
                 "current_value": f"{op_current:.2f}",
-                "profit_loss": f"{op_pnl:.2f}",
-                "profit_loss_pct": f"{op_pnl_pct:.2f}",
+                "profit_loss": op_pnl_str,
+                "profit_loss_pct": op_pnl_pct_str,
                 "notes": op.notes,
             }
         )
@@ -435,7 +458,16 @@ def create_asset_view(request):
     snapshot = get_cached_quote(ticker) or {}
 
     with transaction.atomic():
-        position = PortfolioAsset.objects.filter(user=request.user, ticker=ticker).first()
+        position = (
+            PortfolioAsset.objects.select_for_update()
+            .filter(user=request.user, ticker=ticker)
+            .first()
+        )
+        if position and item["asset_type"] != position.asset_type:
+            return Response(
+                {"detail": "O tipo do ativo não corresponde à posição existente."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if op_type == AssetOperation.OperationType.SELL:
             if not position or position.quantity < qty:
                 return Response(
@@ -460,7 +492,14 @@ def create_asset_view(request):
             executed_at=executed_at,
             notes=item.get("notes", ""),
         )
-        position.recalculate_from_operations()
+        try:
+            position.recalculate_from_operations()
+        except ValueError as exc:
+            transaction.set_rollback(True)
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
     return Response(
         PortfolioAssetSerializer(position).data,
@@ -470,6 +509,7 @@ def create_asset_view(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([MarketRefreshThrottle])
 def market_refresh_view(request):
     """Explicitly refresh cached quotes and daily stock history for the user's portfolio."""
     user_assets = PortfolioAsset.objects.filter(user=request.user)
@@ -493,6 +533,7 @@ def market_refresh_view(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([OptimizeThrottle])
 def portfolio_optimize_view(request):
     """Run Monte Carlo portfolio optimization aligned with the user's risk profile."""
     profile = get_or_create_profile(request.user)

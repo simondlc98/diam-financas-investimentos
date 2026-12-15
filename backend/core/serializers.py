@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from .models import AssetOperation, PortfolioAsset, UserProfile
@@ -41,7 +42,13 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_username(self, value):
         if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("Este nome de utilizador já existe.")
+            raise serializers.ValidationError(
+                "Não foi possível concluir o registo com os dados fornecidos."
+            )
+        return value
+
+    def validate_password(self, value):
+        validate_password(value)
         return value
 
     def create(self, validated_data):
@@ -89,8 +96,6 @@ class PortfolioAssetSerializer(serializers.ModelSerializer):
             "asset_type",
             "quantity",
             "purchase_price",
-            "purchase_date",
-            "notes",
             "market_snapshot",
         )
 
