@@ -140,8 +140,8 @@ export function createAsset(payload) {
   })
 }
 
-export function getPortfolioOptimization(mode = 'auto') {
-  return request(`/portfolio/optimize/?mode=${encodeURIComponent(mode)}`)
+export function getPortfolioOptimization() {
+  return request('/portfolio/optimize/')
 }
 
 export function logout() {

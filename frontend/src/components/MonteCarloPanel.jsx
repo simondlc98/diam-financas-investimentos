@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react'
 import {
   Alert,
   Badge,
-  Button,
-  ButtonGroup,
   Card,
   CardBody,
   CardHeader,
@@ -19,18 +17,16 @@ const ACTION_COLORS = {
   Reforçar: 'success',
   Reduzir: 'warning',
   Manter: 'secondary',
-  Sugerido: 'info',
 }
 
 function MonteCarloPanel({ riskProfile, assetCount }) {
-  const [mode, setMode] = useState('auto')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let active = true
-    getPortfolioOptimization(mode)
+    getPortfolioOptimization()
       .then((res) => {
         if (active) {
           setData(res)
@@ -46,13 +42,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
     return () => {
       active = false
     }
-  }, [riskProfile, mode, assetCount])
-
-  function handleModeChange(nextMode) {
-    if (nextMode === mode) return
-    setLoading(true)
-    setMode(nextMode)
-  }
+  }, [riskProfile, assetCount])
 
   return (
     <Card className="fintrack-card mt-4">
@@ -60,23 +50,16 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
         <div>
           <div className="fintrack-label mb-1">OTIMIZAÇÃO MONTE CARLO (AÇÕES)</div>
           <div className="fw-semibold">
-            {data ? data.risk_label : 'Sugestões alinhadas ao teu perfil de risco'}
+            {data?.available
+              ? data.risk_label
+              : 'Otimização de portfólio por perfil de risco'}
           </div>
         </div>
-        <ButtonGroup size="sm">
-          <Button
-            className={mode === 'auto' ? 'fintrack-btn-primary' : 'fintrack-btn-outline'}
-            onClick={() => handleModeChange('auto')}
-          >
-            Auto
-          </Button>
-          <Button
-            className={mode === 'suggestions' ? 'fintrack-btn-primary' : 'fintrack-btn-outline'}
-            onClick={() => handleModeChange('suggestions')}
-          >
-            Sugestões de mercado
-          </Button>
-        </ButtonGroup>
+        {data && !data.available && (
+          <Badge color="secondary" pill>
+            Indisponível ({data.user_stock_count}/2 ações)
+          </Badge>
+        )}
       </CardHeader>
 
       <CardBody className="px-4 py-4">
@@ -89,13 +72,13 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
               A correr simulação de Monte Carlo (3000 portfólios + t-Student)...
             </div>
           </div>
+        ) : data && !data.available ? (
+          <div className="fintrack-muted small">{data.detail}</div>
         ) : (
-          data && (
+          data?.available && (
             <>
               <div className="fintrack-muted small mb-3">
-                {data.source === 'portfolio'
-                  ? `Baseado nas tuas ${data.tickers_count} ações em portfólio (${data.num_portfolios} simulações).`
-                  : `Tens ${data.user_stock_count} ação(ões) no portfólio — a mostrar alocação sugerida com ${data.tickers_count} ações diversificadas (${data.num_portfolios} simulações).`}
+                Baseado nas tuas {data.tickers_count} ações em portfólio ({data.num_portfolios} simulações).
               </div>
 
               <Row className="g-3 mb-4">
@@ -143,7 +126,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                   <tr>
                     <th>Ação</th>
                     <th style={{ width: '40%' }}>Peso Sugerido</th>
-                    {data.source === 'portfolio' && <th>Peso Atual</th>}
+                    <th>Peso Atual</th>
                     <th className="text-end">Sugestão</th>
                   </tr>
                 </thead>
@@ -163,11 +146,9 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                           </span>
                         </div>
                       </td>
-                      {data.source === 'portfolio' && (
-                        <td className="fintrack-muted small">
-                          {row.current_weight_pct}%
-                        </td>
-                      )}
+                      <td className="fintrack-muted small">
+                        {row.current_weight_pct}%
+                      </td>
                       <td className="text-end">
                         <Badge color={ACTION_COLORS[row.action] || 'secondary'}>
                           {row.action}
