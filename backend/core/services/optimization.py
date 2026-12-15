@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from .market import get_cached_quote, sync_stock_history
-from .models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
+from ..models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
 
 HISTORY_STALE_DAYS = 3
 OPTIMIZE_CACHE_TTL = 60 * 60 * 4  # 4 hours

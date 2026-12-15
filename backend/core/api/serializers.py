@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import AssetOperation, PortfolioAsset, UserProfile
+from ..models import AssetOperation, PortfolioAsset, UserProfile
 
 TICKER_REGEX = re.compile(r"^[A-Z0-9.\-^=]{1,20}$")
 MAX_NUMERIC_VALUE = Decimal("1000000000")

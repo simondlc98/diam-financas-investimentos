@@ -11,8 +11,8 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
-from .market import sync_all_stocks_history, sync_stock_history
-from .models import (
+from ..services.market import sync_all_stocks_history, sync_stock_history
+from ..models import (
     AssetOperation,
     AuthToken,
     MarketQuoteCache,
@@ -21,7 +21,7 @@ from .models import (
     UserProfile,
     to_tradingview_symbol,
 )
-from .optimization import run_monte_carlo_optimization
+from ..services.optimization import run_monte_carlo_optimization
 
 
 class AuthAndOnboardingTests(APITestCase):
@@ -194,7 +194,7 @@ class PortfolioAndMarketTests(APITestCase):
         cache.clear()
         super().tearDown()
 
-    @patch("core.views.fetch_ticker_info")
+    @patch("core.api.views.fetch_ticker_info")
     def test_create_asset_and_quote_validation(self, mock_fetch):
         def fake_fetch(symbol, force=False):
             data = {
@@ -285,9 +285,9 @@ class PortfolioAndMarketTests(APITestCase):
         ]
 
         with (
-            patch("core.views.fetch_yfinance_quote_data") as mock_quote,
-            patch("core.views.fetch_yfinance_history_rows", return_value=fake_rows) as mock_hist,
-            patch("core.views.ThreadPoolExecutor", wraps=__import__("concurrent.futures").futures.ThreadPoolExecutor) as mock_pool,
+            patch("core.api.views.fetch_yfinance_quote_data") as mock_quote,
+            patch("core.api.views.fetch_yfinance_history_rows", return_value=fake_rows) as mock_hist,
+            patch("core.api.views.ThreadPoolExecutor", wraps=__import__("concurrent.futures").futures.ThreadPoolExecutor) as mock_pool,
         ):
             mock_quote.side_effect = lambda sym, **kw: (
                 {"ticker": "BRK-A", "current_price": 650000.0, "fetched_at": timezone.now().isoformat()}
@@ -527,7 +527,7 @@ class PortfolioAndMarketTests(APITestCase):
             status.HTTP_404_NOT_FOUND,
         )
 
-    @patch("core.market.yf.Ticker")
+    @patch("core.services.market.yf.Ticker")
     def test_stock_history_is_shared_and_fetched_once_per_day(self, mock_yf_ticker):
         df = pd.DataFrame(
             {
@@ -685,7 +685,7 @@ class MonteCarloOptimizationTests(APITestCase):
         self.assertTrue(first.data["available"])
 
         # 2. Warm cache skips Monte Carlo computation
-        with patch("core.optimization.run_monte_carlo_optimization") as mock_mc:
+        with patch("core.services.optimization.run_monte_carlo_optimization") as mock_mc:
             second = self.client.get(reverse("portfolio-optimize"))
             self.assertEqual(second.status_code, status.HTTP_200_OK)
             mock_mc.assert_not_called()
@@ -695,7 +695,7 @@ class MonteCarloOptimizationTests(APITestCase):
             data={"ticker": "NVDA", "current_price": 240.0, "fetched_at": timezone.now().isoformat()}
         )
         with patch(
-            "core.optimization.run_monte_carlo_optimization",
+            "core.services.optimization.run_monte_carlo_optimization",
             wraps=run_monte_carlo_optimization,
         ) as mock_mc:
             third = self.client.get(reverse("portfolio-optimize"))
