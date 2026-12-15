@@ -54,7 +54,6 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
   const [assetType, setAssetType] = useState('stock')
   const [quantity, setQuantity] = useState('')
   const [purchasePrice, setPurchasePrice] = useState('')
-  const [purchaseDate, setPurchaseDate] = useState('')
   const [notes, setNotes] = useState('')
   const [assets, setAssets] = useState([])
   const [submitting, setSubmitting] = useState(false)
@@ -98,7 +97,6 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
         asset_type: assetType,
         quantity,
         purchase_price: purchasePrice,
-        purchase_date: purchaseDate || null,
         notes,
         currency: quote?.currency || 'USD',
       },
@@ -108,7 +106,6 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
     setQuote(null)
     setQuantity('')
     setPurchasePrice('')
-    setPurchaseDate('')
     setNotes('')
   }
 
@@ -272,7 +269,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
 
                   <Form onSubmit={handleAddAsset}>
                     <Row className="g-3">
-                      <Col md="3">
+                      <Col md="4">
                         <FormGroup className="mb-2">
                           <Label className="small fintrack-muted">Tipo</Label>
                           <Input
@@ -287,7 +284,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                           </Input>
                         </FormGroup>
                       </Col>
-                      <Col md="3">
+                      <Col md="4">
                         <FormGroup className="mb-2">
                           <Label className="small fintrack-muted">Quantidade</Label>
                           <Input
@@ -301,7 +298,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                           />
                         </FormGroup>
                       </Col>
-                      <Col md="3">
+                      <Col md="4">
                         <FormGroup className="mb-2">
                           <Label className="small fintrack-muted">Preço de compra</Label>
                           <Input
@@ -312,17 +309,6 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                             value={purchasePrice}
                             onChange={(e) => setPurchasePrice(e.target.value)}
                             required
-                          />
-                        </FormGroup>
-                      </Col>
-                      <Col md="3">
-                        <FormGroup className="mb-2">
-                          <Label className="small fintrack-muted">Data compra</Label>
-                          <Input
-                            type="date"
-                            className="fintrack-input"
-                            value={purchaseDate}
-                            onChange={(e) => setPurchaseDate(e.target.value)}
                           />
                         </FormGroup>
                       </Col>
