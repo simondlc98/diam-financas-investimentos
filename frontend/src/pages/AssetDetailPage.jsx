@@ -8,11 +8,13 @@ import {
   CardBody,
   CardHeader,
   Col,
+  Collapse,
   Container,
   Navbar,
   NavbarBrand,
   Row,
   Spinner,
+  Table,
 } from 'reactstrap'
 import { getAssetDetail } from '../api/auth'
 import {
@@ -33,6 +35,7 @@ const ASSET_TYPE_LABELS = {
 function AssetDetailPage({ user, onLogout }) {
   const { slug } = useParams()
   const [asset, setAsset] = useState(null)
+  const [showPurchases, setShowPurchases] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -129,8 +132,19 @@ function AssetDetailPage({ user, onLogout }) {
               </Card>
 
               <Card className="fintrack-card mb-4">
-                <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                  Posição aberta
+                <CardHeader className="bg-transparent border-bottom fw-semibold py-3 d-flex justify-content-between align-items-center">
+                  <span>Posição aberta</span>
+                  {asset.purchases?.length > 0 && (
+                    <Button
+                      size="sm"
+                      className="fintrack-btn-outline"
+                      onClick={() => setShowPurchases((prev) => !prev)}
+                    >
+                      {showPurchases
+                        ? 'Ocultar compras'
+                        : `Discriminar compras (${asset.purchases.length})`}
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardBody>
                   <Row className="g-3">
@@ -139,7 +153,7 @@ function AssetDetailPage({ user, onLogout }) {
                       <div className="fs-5 fw-bold">{Number(asset.quantity)}</div>
                     </Col>
                     <Col xs="6" md="3">
-                      <div className="fintrack-muted small">Preço de Compra</div>
+                      <div className="fintrack-muted small">Preço Médio de Compra</div>
                       <div className="fs-5 fw-bold">
                         {Number(asset.purchase_price).toFixed(2)}{' '}
                         {asset.currency || ''}
@@ -170,6 +184,58 @@ function AssetDetailPage({ user, onLogout }) {
                       </div>
                     </Col>
                   </Row>
+
+                  <Collapse isOpen={showPurchases}>
+                    <hr className="my-4" style={{ borderColor: 'var(--ft-border)' }} />
+                    <div className="fintrack-muted small mb-2 fw-semibold">
+                      Compras registadas neste ativo
+                    </div>
+                    <Table responsive hover className="fintrack-table mb-0">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Quantidade</th>
+                          <th>Preço Compra</th>
+                          <th>Investido</th>
+                          <th>Valor Atual</th>
+                          <th>Notas</th>
+                          <th className="text-end">P&amp;L</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(asset.purchases || []).map((p, idx) => {
+                          const pPositive = Number(p.profit_loss) >= 0
+                          return (
+                            <tr key={p.id}>
+                              <td className="fintrack-muted">{idx + 1}</td>
+                              <td>{Number(p.quantity)}</td>
+                              <td>
+                                {Number(p.purchase_price).toFixed(2)} {asset.currency || ''}
+                              </td>
+                              <td>
+                                {p.invested_value} {asset.currency || ''}
+                              </td>
+                              <td>
+                                {p.current_value} {asset.currency || ''}
+                              </td>
+                              <td className="fintrack-muted small">
+                                {p.notes || '—'}
+                              </td>
+                              <td
+                                className={`text-end fw-semibold ${
+                                  pPositive ? 'fintrack-green' : 'fintrack-red'
+                                }`}
+                              >
+                                {pPositive ? '+' : ''}
+                                {p.profit_loss} ({pPositive ? '+' : ''}
+                                {p.profit_loss_pct}%)
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </Table>
+                  </Collapse>
                 </CardBody>
               </Card>
 
