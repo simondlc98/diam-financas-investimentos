@@ -22,6 +22,8 @@ import {
 } from 'reactstrap'
 import {
   createAsset,
+  formatNumber,
+  formatQuantity,
   formatTicker,
   getDashboard,
   getMarketQuote,
@@ -180,26 +182,14 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
           </div>
         ) : (
           <>
-            {dashboard?.decision_insight && (
-              <Card
-                className="fintrack-card mb-4"
-                style={{ borderColor: 'rgba(181, 248, 107, 0.35)' }}
-              >
-                <CardBody className="px-4 py-3">
-                  <div className="fintrack-label mb-1">APOIO À DECISÃO</div>
-                  <div className="small">{dashboard.decision_insight}</div>
-                </CardBody>
-              </Card>
-            )}
-
             <Row className="g-4 mb-4">
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
                   <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Valor Atual</div>
-                    <h3 className="mt-2 mb-0">{summary.total_value}</h3>
+                    <h3 className="mt-2 mb-0">{formatNumber(summary.total_value)}</h3>
                     <div className="fintrack-muted small mt-1">
-                      Investido: {summary.total_invested}
+                      Investido: {formatNumber(summary.total_invested)}
                     </div>
                   </CardBody>
                 </Card>
@@ -214,7 +204,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                       }`}
                     >
                       {pnlPositive ? '+' : ''}
-                      {summary.profit_loss}
+                      {formatNumber(summary.profit_loss)}
                     </h3>
                     <div
                       className={`small mt-1 ${
@@ -222,7 +212,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                       }`}
                     >
                       {pnlPositive ? '+' : ''}
-                      {summary.profit_loss_pct}%
+                      {formatNumber(summary.profit_loss_pct)}%
                     </div>
                   </CardBody>
                 </Card>
@@ -231,7 +221,9 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                 <Card className="fintrack-card h-100">
                   <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Ações</div>
-                    <h3 className="mt-2 mb-0 fintrack-green">{summary.stocks}</h3>
+                    <h3 className="mt-2 mb-0 fintrack-green">
+                      {formatNumber(summary.stocks)}
+                    </h3>
                   </CardBody>
                 </Card>
               </Col>
@@ -240,7 +232,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                   <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Cripto &amp; Outros</div>
                     <h3 className="mt-2 mb-0 fintrack-blue">
-                      {(Number(summary.crypto) + Number(summary.other)).toFixed(2)}
+                      {formatNumber(Number(summary.crypto) + Number(summary.other))}
                     </h3>
                   </CardBody>
                 </Card>
@@ -304,10 +296,10 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                         </CardBody>
                         <CardFooter className="bg-transparent border-top px-4 py-3 d-flex justify-content-between align-items-center small">
                           <span className="fintrack-muted">
-                            Qtd: <strong className="text-white">{Number(item.quantity)}</strong>
+                            Qtd: <strong className="text-white">{formatQuantity(item.quantity)}</strong>
                           </span>
                           <span className="fintrack-muted">
-                            Investido: <strong className="text-white">{item.invested_value}</strong>
+                            Investido: <strong className="text-white">{formatNumber(item.invested_value)}</strong>
                           </span>
                           <span
                             className={`fw-semibold ${
@@ -315,7 +307,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                             }`}
                           >
                             {itemPnlPositive ? '+' : ''}
-                            {item.profit_loss_pct}%
+                            {formatNumber(item.profit_loss_pct)}%
                           </span>
                         </CardFooter>
                       </Card>

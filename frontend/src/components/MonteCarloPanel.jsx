@@ -9,7 +9,7 @@ import {
   Row,
   Table,
 } from 'reactstrap'
-import { formatTicker, getPortfolioOptimization } from '../api/auth'
+import { formatNumber, formatTicker, getPortfolioOptimization } from '../api/auth'
 
 const ACTION_COLORS = {
   Reforçar: 'success',
@@ -50,7 +50,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
     <Card className="fintrack-card mt-4">
       <CardHeader className="bg-transparent border-bottom px-4 py-3">
         <div className="fintrack-label mb-1">SUGESTÃO DE CARTEIRA (AÇÕES)</div>
-        <div className="fw-semibold">{data.risk_label}</div>
+        <div className="fw-semibold">Distribuição recomendada</div>
       </CardHeader>
 
       <CardBody className="px-4 py-4">
@@ -147,21 +147,28 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                         PREVISÃO PARA DAQUI A 1 ANO
                       </div>
                       <span className="fintrack-muted small">
-                        Capital base: <strong className="text-white">{data.simulation.initial_capital}</strong>
+                        Capital base:{' '}
+                        <strong className="text-white">
+                          {formatNumber(data.simulation.initial_capital)}
+                        </strong>
                       </span>
                     </div>
                     <Row className="g-3">
                       <Col xs="6" md="3">
                         <div className="fintrack-muted small">Cenário Pessimista</div>
-                        <div className="fw-bold">{data.simulation.p10}</div>
+                        <div className="fw-bold">{formatNumber(data.simulation.p10)}</div>
                       </Col>
                       <Col xs="6" md="3">
                         <div className="fintrack-muted small">Cenário Provável</div>
-                        <div className="fw-bold fintrack-green">{data.simulation.p50}</div>
+                        <div className="fw-bold fintrack-green">
+                          {formatNumber(data.simulation.p50)}
+                        </div>
                       </Col>
                       <Col xs="6" md="3">
                         <div className="fintrack-muted small">Cenário Otimista</div>
-                        <div className="fw-bold fintrack-blue">{data.simulation.p90}</div>
+                        <div className="fw-bold fintrack-blue">
+                          {formatNumber(data.simulation.p90)}
+                        </div>
                       </Col>
                       <Col xs="6" md="3">
                         <div className="fintrack-muted small">Prob. de Lucro</div>

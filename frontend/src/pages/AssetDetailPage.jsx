@@ -16,7 +16,12 @@ import {
   Spinner,
   Table,
 } from 'reactstrap'
-import { formatTicker, getAssetDetail } from '../api/auth'
+import {
+  formatNumber,
+  formatQuantity,
+  formatTicker,
+  getAssetDetail,
+} from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 import {
   TradingViewAdvancedChart,
@@ -134,25 +139,25 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                   <Row className="g-3">
                     <Col xs="6" md="3">
                       <div className="fintrack-muted small">Quantidade</div>
-                      <div className="fs-5 fw-bold">{Number(asset.quantity)}</div>
+                      <div className="fs-5 fw-bold">{formatQuantity(asset.quantity)}</div>
                     </Col>
                     <Col xs="6" md="3">
                       <div className="fintrack-muted small">Preço Médio de Compra</div>
                       <div className="fs-5 fw-bold">
-                        {Number(asset.purchase_price).toFixed(2)}{' '}
+                        {formatNumber(asset.purchase_price)}{' '}
                         {asset.currency || ''}
                       </div>
                     </Col>
                     <Col xs="6" md="3">
                       <div className="fintrack-muted small">Total Investido</div>
                       <div className="fs-5 fw-bold">
-                        {asset.invested_value} {asset.currency || ''}
+                        {formatNumber(asset.invested_value)} {asset.currency || ''}
                       </div>
                     </Col>
                     <Col xs="6" md="3">
                       <div className="fintrack-muted small">Valor Atual</div>
                       <div className="fs-5 fw-bold">
-                        {asset.current_value} {asset.currency || ''}
+                        {formatNumber(asset.current_value)} {asset.currency || ''}
                       </div>
                     </Col>
                     <Col xs="12">
@@ -163,8 +168,8 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                         }`}
                       >
                         {pnlPositive ? '+' : ''}
-                        {asset.profit_loss} ({pnlPositive ? '+' : ''}
-                        {asset.profit_loss_pct}%)
+                        {formatNumber(asset.profit_loss)} ({pnlPositive ? '+' : ''}
+                        {formatNumber(asset.profit_loss_pct)}%)
                       </div>
                     </Col>
                   </Row>
@@ -204,15 +209,15 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                         return (
                           <tr key={p.id}>
                             <td className="fintrack-muted">{idx + 1}</td>
-                            <td>{Number(p.quantity)}</td>
+                            <td>{formatQuantity(p.quantity)}</td>
                             <td>
-                              {Number(p.purchase_price).toFixed(2)} {asset.currency || ''}
+                              {formatNumber(p.purchase_price)} {asset.currency || ''}
                             </td>
                             <td>
-                              {p.invested_value} {asset.currency || ''}
+                              {formatNumber(p.invested_value)} {asset.currency || ''}
                             </td>
                             <td>
-                              {p.current_value} {asset.currency || ''}
+                              {formatNumber(p.current_value)} {asset.currency || ''}
                             </td>
                             <td className="fintrack-muted small">
                               {p.notes || '—'}
@@ -223,8 +228,8 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                               }`}
                             >
                               {pPositive ? '+' : ''}
-                              {p.profit_loss} ({pPositive ? '+' : ''}
-                              {p.profit_loss_pct}%)
+                              {formatNumber(p.profit_loss)} ({pPositive ? '+' : ''}
+                              {formatNumber(p.profit_loss_pct)}%)
                             </td>
                           </tr>
                         )

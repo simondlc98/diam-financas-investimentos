@@ -148,6 +148,24 @@ export function formatTicker(ticker) {
   return String(ticker || '').replaceAll('-', '.')
 }
 
+export function formatNumber(value, decimals = 2) {
+  const num = Number(value)
+  if (Number.isNaN(num)) return String(value ?? '0')
+  return new Intl.NumberFormat('pt-PT', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(num)
+}
+
+export function formatQuantity(value) {
+  const num = Number(value)
+  if (Number.isNaN(num)) return String(value ?? '0')
+  return new Intl.NumberFormat('pt-PT', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 8,
+  }).format(num)
+}
+
 export function logout() {
   return request('/auth/logout/', {
     method: 'POST',
