@@ -11,11 +11,10 @@ from rest_framework.response import Response
 from .market import (
     SUGGESTED_ASSETS,
     fetch_ticker_info,
-    get_stock_history,
     sync_stock_history,
     to_tradingview_symbol,
 )
-from .models import PortfolioAsset
+from .models import PortfolioAsset, StockSyncMetadata
 from .serializers import (
     CompleteOnboardingSerializer,
     LoginSerializer,
@@ -183,11 +182,27 @@ def dashboard_view(request):
         PortfolioAsset.AssetType.OTHER: Decimal("0"),
     }
 
-    enriched_assets = []
+    grouped = {}
     for asset in user_assets:
-        invested = asset.quantity * asset.purchase_price
-        quote = fetch_ticker_info(asset.ticker)
+        entry = grouped.setdefault(
+            asset.ticker,
+            {
+                "primary": asset,
+                "quantity": Decimal("0"),
+                "invested": Decimal("0"),
+            },
+        )
+        entry["quantity"] += asset.quantity
+        entry["invested"] += asset.quantity * asset.purchase_price
 
+    enriched_assets = []
+    for ticker, group in grouped.items():
+        asset = group["primary"]
+        qty = group["quantity"]
+        invested = group["invested"]
+        avg_price = (invested / qty) if qty > 0 else Decimal("0")
+
+        quote = fetch_ticker_info(ticker)
         if quote and quote.get("current_price") is not None:
             current_price = Decimal(str(quote["current_price"]))
             snapshot = dict(quote)
@@ -198,9 +213,9 @@ def dashboard_view(request):
             current_price = Decimal(str(asset.market_snapshot["current_price"]))
             quote = asset.market_snapshot
         else:
-            current_price = asset.purchase_price
+            current_price = avg_price
 
-        current_value = asset.quantity * current_price
+        current_value = qty * current_price
         pnl = current_value - invested
         pnl_pct = (pnl / invested * Decimal("100")) if invested > 0 else Decimal("0")
 
@@ -211,6 +226,8 @@ def dashboard_view(request):
         serialized = PortfolioAssetSerializer(asset).data
         serialized.update(
             {
+                "quantity": f"{qty:.8f}".rstrip("0").rstrip("."),
+                "purchase_price": f"{avg_price:.4f}",
                 "invested_value": f"{invested:.2f}",
                 "current_price": f"{current_price:.4f}",
                 "current_value": f"{current_value:.2f}",
@@ -258,13 +275,20 @@ def dashboard_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def asset_detail_view(request, slug):
-    """Return individual asset details combining saved yfinance data and live quote."""
+    """Return combined open position for a ticker and last yfinance historical sync date."""
     asset = PortfolioAsset.objects.filter(user=request.user, slug=slug).first()
     if not asset:
         return Response(
             {"detail": "Ativo não encontrado."},
             status=status.HTTP_404_NOT_FOUND,
         )
+
+    positions = PortfolioAsset.objects.filter(user=request.user, ticker=asset.ticker)
+    total_quantity = sum((p.quantity for p in positions), Decimal("0"))
+    total_invested = sum((p.quantity * p.purchase_price for p in positions), Decimal("0"))
+    avg_purchase_price = (
+        (total_invested / total_quantity) if total_quantity > 0 else Decimal("0")
+    )
 
     saved_snapshot = dict(asset.market_snapshot or {})
     live_quote = fetch_ticker_info(asset.ticker)
@@ -277,30 +301,32 @@ def asset_detail_view(request, slug):
     elif saved_snapshot.get("current_price") is not None:
         current_price = Decimal(str(saved_snapshot["current_price"]))
     else:
-        current_price = asset.purchase_price
+        current_price = avg_purchase_price
 
-    invested = asset.quantity * asset.purchase_price
-    current_value = asset.quantity * current_price
-    pnl = current_value - invested
-    pnl_pct = (pnl / invested * Decimal("100")) if invested > 0 else Decimal("0")
+    current_value = total_quantity * current_price
+    pnl = current_value - total_invested
+    pnl_pct = (pnl / total_invested * Decimal("100")) if total_invested > 0 else Decimal("0")
 
-    daily_history = []
+    last_synced_date = None
     if asset.asset_type == PortfolioAsset.AssetType.STOCK:
         sync_stock_history(asset.ticker)
-        daily_history = get_stock_history(asset.ticker)
+        meta = StockSyncMetadata.objects.filter(ticker=asset.ticker).first()
+        if meta and meta.last_synced_date:
+            last_synced_date = meta.last_synced_date.isoformat()
 
     data = PortfolioAssetSerializer(asset).data
     data.update(
         {
-            "invested_value": f"{invested:.2f}",
+            "quantity": f"{total_quantity:.8f}".rstrip("0").rstrip("."),
+            "purchase_price": f"{avg_purchase_price:.4f}",
+            "invested_value": f"{total_invested:.2f}",
             "current_price": f"{current_price:.4f}",
             "current_value": f"{current_value:.2f}",
             "profit_loss": f"{pnl:.2f}",
             "profit_loss_pct": f"{pnl_pct:.2f}",
-            "saved_market_data": saved_snapshot,
-            "live_market_data": live_quote,
+            "currency": (live_quote or saved_snapshot).get("currency") or "USD",
+            "last_synced_date": last_synced_date,
             "tradingview_symbol": to_tradingview_symbol(asset.ticker, asset.asset_type),
-            "daily_history": daily_history,
         }
     )
     return Response(data)
