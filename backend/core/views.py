@@ -233,6 +233,7 @@ def dashboard_view(request):
                 "current_value": f"{current_value:.2f}",
                 "profit_loss": f"{pnl:.2f}",
                 "profit_loss_pct": f"{pnl_pct:.2f}",
+                "tradingview_symbol": to_tradingview_symbol(asset.ticker, asset.asset_type),
                 "market": quote,
             }
         )
