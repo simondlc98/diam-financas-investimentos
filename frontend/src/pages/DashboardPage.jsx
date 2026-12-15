@@ -27,6 +27,7 @@ import {
   getMarketSuggestions,
 } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
+import MonteCarloPanel from '../components/MonteCarloPanel'
 import { TradingViewSingleTicker } from '../components/TradingViewWidget'
 
 const ASSET_TYPE_LABELS = {
@@ -322,6 +323,11 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                 })}
               </Row>
             )}
+
+            <MonteCarloPanel
+              riskProfile={user.risk_profile}
+              assetCount={assets.length}
+            />
           </>
         )}
       </Container>
