@@ -122,7 +122,7 @@ function LoginPage({ onAuthenticated }) {
                 </p>
 
                 {error && (
-                  <Alert color="danger" className="py-2 small">
+                  <Alert color="warning" className="py-2 small">
                     {error}
                   </Alert>
                 )}

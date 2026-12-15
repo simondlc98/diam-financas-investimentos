@@ -151,7 +151,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
         </div>
 
         {error && (
-          <Alert color="danger" className="py-2 small">
+          <Alert color="warning" className="py-2 small">
             {error}
           </Alert>
         )}
@@ -254,7 +254,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                         {quote.current_price} {quote.currency}
                       </div>
                       {quote.day_change_pct !== null && (
-                        <div className={`small ${quote.day_change_pct >= 0 ? 'fintrack-green' : 'fintrack-red'}`}>
+                        <div className={`small ${quote.day_change_pct >= 0 ? 'fintrack-green' : 'fintrack-yellow'}`}>
                           Dia: {quote.day_change_pct >= 0 ? '+' : ''}
                           {quote.day_change_pct}%
                         </div>

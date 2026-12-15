@@ -92,6 +92,10 @@ body {
   color: var(--ft-red);
 }
 
+.fintrack-yellow {
+  color: var(--ft-yellow);
+}
+
 .fintrack-blue {
   color: var(--ft-blue);
 }
@@ -171,9 +175,9 @@ body {
 }
 
 .fintrack-btn-outline:hover {
-  border-color: var(--ft-red);
-  color: var(--ft-red);
-  background: rgba(255, 82, 95, 0.08);
+  border-color: var(--ft-green);
+  color: var(--ft-white);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .fintrack-badge-mockup {

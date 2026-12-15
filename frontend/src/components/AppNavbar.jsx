@@ -113,7 +113,7 @@ function AppNavbar({ user, onLogout, onUserUpdated }) {
         </ModalHeader>
         <ModalBody className="p-4">
           {error && (
-            <Alert color="danger" className="py-2 small">
+            <Alert color="warning" className="py-2 small">
               {error}
             </Alert>
           )}

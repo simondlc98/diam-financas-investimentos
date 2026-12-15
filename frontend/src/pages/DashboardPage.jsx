@@ -181,7 +181,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
           </Badge>
         </div>
 
-        {error && <Alert color="danger">{error}</Alert>}
+        {error && <Alert color="warning">{error}</Alert>}
 
         {loading ? (
           <div className="text-center py-5">
@@ -219,7 +219,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     <div className="fintrack-muted small">Lucro / Prejuízo</div>
                     <h3
                       className={`mt-2 mb-0 ${
-                        pnlPositive ? 'fintrack-green' : 'fintrack-red'
+                        pnlPositive ? 'fintrack-green' : 'fintrack-yellow'
                       }`}
                     >
                       {pnlPositive ? '+' : ''}
@@ -227,7 +227,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     </h3>
                     <div
                       className={`small mt-1 ${
-                        pnlPositive ? 'fintrack-green' : 'fintrack-red'
+                        pnlPositive ? 'fintrack-green' : 'fintrack-yellow'
                       }`}
                     >
                       {pnlPositive ? '+' : ''}
@@ -320,7 +320,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                           </span>
                           <span
                             className={`fw-semibold ${
-                              itemPnlPositive ? 'fintrack-green' : 'fintrack-red'
+                              itemPnlPositive ? 'fintrack-green' : 'fintrack-yellow'
                             }`}
                           >
                             {itemPnlPositive ? '+' : ''}
@@ -350,7 +350,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
         </ModalHeader>
         <ModalBody className="p-4">
           {modalError && (
-            <Alert color="danger" className="py-2 small">
+            <Alert color="warning" className="py-2 small">
               {modalError}
             </Alert>
           )}

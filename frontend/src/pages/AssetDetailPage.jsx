@@ -77,7 +77,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
           </Link>
         </div>
 
-        {error && <Alert color="danger">{error}</Alert>}
+        {error && <Alert color="warning">{error}</Alert>}
 
         {loading ? (
           <div className="text-center py-5">
@@ -159,7 +159,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                       <div className="fintrack-muted small">Lucro / Prejuízo</div>
                       <div
                         className={`fs-4 fw-bold ${
-                          pnlPositive ? 'fintrack-green' : 'fintrack-red'
+                          pnlPositive ? 'fintrack-green' : 'fintrack-yellow'
                         }`}
                       >
                         {pnlPositive ? '+' : ''}
@@ -219,7 +219,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                             </td>
                             <td
                               className={`text-end fw-semibold ${
-                                pPositive ? 'fintrack-green' : 'fintrack-red'
+                                pPositive ? 'fintrack-green' : 'fintrack-yellow'
                               }`}
                             >
                               {pPositive ? '+' : ''}
