@@ -39,25 +39,33 @@ def _simulate_t_student_trajectories(
     horizon_days=252,
     n_simulations=1000,
     df_student=5,
+    seed=42,
 ):
-    """Run Monte Carlo 1-year trajectory simulation with Cholesky + Student-t shocks."""
+    """Run Monte Carlo 1-year trajectory simulation with Cholesky + Student-t shocks.
+
+    Uses df_student=5 (standard empirical choice for daily equity returns to capture
+    fat tails while preserving finite variance, df > 2) and geometric log-return
+    compounding so simulated portfolio values remain strictly positive without clipping.
+    """
     n_assets = len(weights)
     # Regularize covariance slightly for numerical stability in Cholesky
     cov_reg = cov_daily + np.eye(n_assets) * 1e-8
     chol = np.linalg.cholesky(cov_reg)
 
-    rng = np.random.default_rng(42)
+    rng = np.random.default_rng(seed)
     shocks = rng.standard_t(df=df_student, size=(horizon_days, n_simulations, n_assets))
     if df_student > 2:
+        # Normalize Student-t to unit variance before applying Cholesky covariance
         shocks = shocks / np.sqrt(df_student / (df_student - 2))
 
     correlated_shocks = shocks @ chol.T
-    asset_returns = mean_daily + correlated_shocks
-    portfolio_returns = np.tensordot(asset_returns, weights, axes=([2], [0]))
+    # Convert arithmetic mean to log-drift (mu - 0.5 * sigma^2) for geometric compounding
+    variances = np.diag(cov_daily)
+    log_drift = np.log1p(np.maximum(mean_daily, -0.99)) - 0.5 * variances
+    log_returns = log_drift + correlated_shocks
+    portfolio_log_returns = np.tensordot(log_returns, weights, axes=([2], [0]))
 
-    # Clamp extreme single-day drops to -99% so trajectories stay non-negative
-    portfolio_returns = np.clip(portfolio_returns, -0.99, None)
-    final_values = initial_capital * np.prod(1.0 + portfolio_returns, axis=0)
+    final_values = initial_capital * np.exp(np.sum(portfolio_log_returns, axis=0))
 
     p10, p50, p90 = np.percentile(final_values, [10, 50, 90])
     prob_profit = float(np.mean(final_values > initial_capital) * 100.0)
@@ -83,7 +91,11 @@ def run_monte_carlo_optimization(
     risk_free_rate=0.0,
     sync_missing=False,
 ):
-    """Run vectorized Monte Carlo optimization and pick the portfolio aligned with risk_profile."""
+    """Run in-sample Monte Carlo sampling and pick weights aligned with risk_profile.
+
+    Note: uses historical in-sample mean/covariance and a fixed seed (42) for
+    deterministic, reproducible results; results are illustrative, not financial advice.
+    """
     clean_tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))
     if sync_missing:
         for ticker in clean_tickers:
@@ -152,13 +164,13 @@ def run_monte_carlo_optimization(
         current_pct = round(float(current_weights_map.get(ticker, 0.0)), 2)
         diff = suggested_pct - current_pct
         if not current_weights_map:
-            action = "Sugerido"
+            action = "Simulado"
         elif diff > 3.0:
-            action = "Reforçar"
+            action = "Acima do atual"
         elif diff < -3.0:
-            action = "Reduzir"
+            action = "Abaixo do atual"
         else:
-            action = "Manter"
+            action = "Em linha"
         allocations.append(
             {
                 "ticker": ticker,

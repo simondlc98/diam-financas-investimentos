@@ -13,9 +13,9 @@ import {
 import { formatNumber, formatTicker, getPortfolioOptimization } from '../api/auth'
 
 const ACTION_COLORS = {
-  Reforçar: 'success',
-  Reduzir: 'warning',
-  Manter: 'secondary',
+  'Acima do atual': 'success',
+  'Abaixo do atual': 'warning',
+  'Em linha': 'secondary',
 }
 
 function MonteCarloPanel({ riskProfile, assetCount }) {
@@ -184,6 +184,10 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                         <div className="fw-bold">{data.simulation.prob_profit_pct}%</div>
                       </Col>
                     </Row>
+                    <div className="fintrack-muted small mt-3 mb-0">
+                      Simulação ilustrativa e reproduzível baseada em retornos históricos; não
+                      constitui aconselhamento financeiro nem garante desempenho futuro.
+                    </div>
                   </CardBody>
                 </Card>
               )}

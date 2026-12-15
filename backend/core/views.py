@@ -217,20 +217,15 @@ def complete_onboarding_view(request):
 
 def _build_decision_insight(risk_profile, total_invested, crypto_share_pct, total_pnl_pct):
     if total_invested <= 0:
-        return "Adiciona ativos ao teu portfólio para receberes análises personalizadas ao teu perfil de risco."
+        return "Sem posições registadas para cálculo de métricas."
     if risk_profile == "conservative" and crypto_share_pct > 20:
         return (
-            f"Perfil Conservador: tens {crypto_share_pct:.1f}% em cripto, "
-            "acima do recomendado (≤20%). Considera reforçar ETFs diversificados ou ações defensivas."
-        )
-    if risk_profile == "aggressive" and total_pnl_pct < -10:
-        return (
-            f"Perfil Agressivo: o portfólio está a {total_pnl_pct:.1f}%. "
-            "Revê os fundamentos das posições com maior queda antes de reforçar."
+            f"Exposição atual em cripto de {crypto_share_pct:.1f}% "
+            "(referência ilustrativa para perfil Conservador: ≤20%)."
         )
     return (
-        f"Portfólio alinhado com o perfil {dict(get_risk_labels())[risk_profile]} "
-        f"(retorno global de {total_pnl_pct:+.2f}%)."
+        f"Retorno global registado de {total_pnl_pct:+.2f}% "
+        f"(perfil {dict(get_risk_labels())[risk_profile]})."
     )
 
 
