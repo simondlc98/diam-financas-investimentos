@@ -11,7 +11,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
 from .market import sync_all_stocks_history, sync_stock_history
-from .models import PortfolioAsset, StockDailyHistory, UserProfile
+from .models import PortfolioAsset, StockDailyHistory, UserProfile, to_tradingview_symbol
 from .optimization import run_monte_carlo_optimization
 
 
@@ -407,3 +407,13 @@ class MonteCarloOptimizationTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertFalse(res.data["available"])
         self.assertEqual(res.data["user_stock_count"], 1)
+
+    def test_tradingview_symbol_maps_share_class_hyphens_to_dots(self):
+        self.assertEqual(
+            to_tradingview_symbol("BRK-A", asset_type="stock", exchange="NYQ"),
+            "NYSE:BRK.A",
+        )
+        self.assertEqual(
+            to_tradingview_symbol("BTC-USD", asset_type="crypto"),
+            "COINBASE:BTCUSD",
+        )

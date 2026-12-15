@@ -40,10 +40,12 @@ def to_tradingview_symbol(raw_ticker, asset_type=None, exchange=None):
         return f"EURONEXT:{symbol[:-3]}"
     if symbol.endswith(".L"):
         return f"LSE:{symbol[:-2]}"
+    # Yahoo Finance uses '-' for share classes (e.g. BRK-A), TradingView uses '.' (NYSE:BRK.A)
+    tv_ticker = symbol.replace("-", ".") if "-" in symbol else symbol
     tv_exchange = YFINANCE_TO_TV_EXCHANGE.get((exchange or "").strip().upper())
-    if tv_exchange and ":" not in symbol:
-        return f"{tv_exchange}:{symbol}"
-    return symbol
+    if tv_exchange and ":" not in tv_ticker:
+        return f"{tv_exchange}:{tv_ticker}"
+    return tv_ticker
 
 
 class UserProfile(models.Model):
