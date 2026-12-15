@@ -225,12 +225,10 @@ function DashboardPage({ user, onLogout }) {
                             Ver detalhe →
                           </Link>
                         </CardHeader>
-                        <CardBody className="px-2 py-1 d-flex align-items-center">
-                          <div className="w-100">
-                            <TradingViewSingleTicker
-                              symbol={item.tradingview_symbol || item.ticker}
-                            />
-                          </div>
+                        <CardBody className="px-2 py-0">
+                          <TradingViewSingleTicker
+                            symbol={item.tradingview_symbol || item.ticker}
+                          />
                         </CardBody>
                         <CardFooter className="bg-transparent border-top px-4 py-3 d-flex justify-content-between align-items-center small">
                           <span className="fintrack-muted">

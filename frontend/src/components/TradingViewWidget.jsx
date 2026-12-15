@@ -56,7 +56,6 @@ export function TradingViewSingleTicker({ symbol }) {
   return (
     <TradingViewWidget
       scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js"
-      height={120}
       config={{
         symbol,
         width: '100%',
