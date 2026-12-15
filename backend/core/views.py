@@ -14,7 +14,7 @@ from .market import (
     sync_stock_history,
     to_tradingview_symbol,
 )
-from .models import PortfolioAsset, StockSyncMetadata
+from .models import PortfolioAsset, StockSyncMetadata, UserProfile
 from .serializers import (
     CompleteOnboardingSerializer,
     LoginSerializer,
@@ -66,10 +66,28 @@ def logout_view(request):
     return Response({"detail": "Sessão terminada."})
 
 
-@api_view(["GET"])
+@api_view(["GET", "PATCH"])
 @permission_classes([IsAuthenticated])
 def me_view(request):
-    """Return the authenticated user's profile."""
+    """Return or update the authenticated user's profile and risk preference."""
+    if request.method == "PATCH":
+        profile = get_or_create_profile(request.user)
+        risk_profile = request.data.get("risk_profile")
+        if risk_profile is not None:
+            valid_choices = {choice[0] for choice in UserProfile.RiskProfile.choices}
+            if risk_profile not in valid_choices:
+                return Response(
+                    {"detail": "Perfil de risco inválido."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            profile.risk_profile = risk_profile
+            profile.save(update_fields=["risk_profile"])
+
+        email = request.data.get("email")
+        if email is not None:
+            request.user.email = email.strip()
+            request.user.save(update_fields=["email"])
+
     return Response(UserSerializer(request.user).data)
 
 
