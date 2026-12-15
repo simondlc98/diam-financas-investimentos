@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   Alert,
   Badge,
@@ -29,7 +29,6 @@ const RISK_LABELS = {
 }
 
 function AppNavbar({ user, onLogout, onUserUpdated }) {
-  const navigate = useNavigate()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [email, setEmail] = useState(user.email || '')
   const [riskProfile, setRiskProfile] = useState(user.risk_profile || 'moderate')
@@ -82,9 +81,6 @@ function AppNavbar({ user, onLogout, onUserUpdated }) {
             <DropdownMenu end dark className="fintrack-card mt-2">
               <DropdownItem header className="fintrack-muted small">
                 Conta: {user.username}
-              </DropdownItem>
-              <DropdownItem onClick={() => navigate('/dashboard')}>
-                Portfólio (Dashboard)
               </DropdownItem>
               <DropdownItem onClick={openSettings}>
                 Definições
