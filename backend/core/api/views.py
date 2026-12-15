@@ -16,8 +16,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
-from .authentication import AUTH_COOKIE_NAME, get_token_ttl
-from .market import (
+from ..authentication import AUTH_COOKIE_NAME, get_token_ttl
+from ..services.market import (
     SUGGESTED_ASSETS,
     fetch_ticker_info,
     fetch_yfinance_history_rows,
@@ -28,7 +28,7 @@ from .market import (
     save_stock_history_rows,
     sync_stock_history,
 )
-from .models import (
+from ..models import (
     AssetOperation,
     AuthToken,
     MarketQuoteCache,
@@ -37,7 +37,7 @@ from .models import (
     StockSyncMetadata,
     UserProfile,
 )
-from .optimization import optimize_for_user
+from ..services.optimization import optimize_for_user
 from .serializers import (
     CompleteOnboardingSerializer,
     LoginSerializer,

@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from core.market import sync_all_stocks_history
+from core.services.market import sync_all_stocks_history
 
 
 class Command(BaseCommand):
