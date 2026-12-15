@@ -23,7 +23,6 @@ import {
   TradingViewFundamentalData,
   TradingViewSymbolInfo,
   TradingViewSymbolNews,
-  TradingViewTechnicalAnalysis,
 } from '../components/TradingViewWidget'
 
 const ASSET_TYPE_LABELS = {
@@ -238,16 +237,6 @@ function AssetDetailPage({ user, onLogout }) {
               </Card>
 
               <Row className="g-4 mt-1">
-                <Col lg="6">
-                  <Card className="fintrack-card h-100">
-                    <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
-                      Technical Analysis
-                    </CardHeader>
-                    <CardBody className="p-2">
-                      <TradingViewTechnicalAnalysis symbol={asset.tradingview_symbol} />
-                    </CardBody>
-                  </Card>
-                </Col>
                 {isStock && (
                   <Col lg="6">
                     <Card className="fintrack-card h-100">
@@ -272,7 +261,7 @@ function AssetDetailPage({ user, onLogout }) {
                     </Card>
                   </Col>
                 )}
-                <Col lg="6">
+                <Col lg={isStock ? '12' : '12'}>
                   <Card className="fintrack-card h-100">
                     <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
                       Notícias do Symbol
