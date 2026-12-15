@@ -70,19 +70,28 @@ function DashboardPage({
   const [refreshingQuotes, setRefreshingQuotes] = useState(false)
   const [modalError, setModalError] = useState('')
 
-  const loadDashboard = useCallback(() => {
-    setLoading(true)
-    return getDashboard()
-      .then((data) => {
-        setDashboard(data)
-        setError('')
-        if (onWatchlistChange) {
-          onWatchlistChange(data.assets || [])
-        }
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [onWatchlistChange])
+  const loadDashboard = useCallback(
+    (showSpinner = false) => {
+      if (showSpinner) {
+        setLoading(true)
+      }
+      return getDashboard()
+        .then((data) => {
+          setDashboard(data)
+          setError('')
+          if (onWatchlistChange) {
+            onWatchlistChange(data.assets || [])
+          }
+        })
+        .catch((err) => setError(err.message))
+        .finally(() => {
+          if (showSpinner) {
+            setLoading(false)
+          }
+        })
+    },
+    [onWatchlistChange],
+  )
 
   useEffect(() => {
     let active = true
@@ -243,7 +252,11 @@ function DashboardPage({
         ) : error && !dashboard ? (
           <Alert color="warning" className="d-flex justify-content-between align-items-center">
             <span>{error}</span>
-            <Button size="sm" className="fintrack-btn-outline" onClick={loadDashboard}>
+            <Button
+              size="sm"
+              className="fintrack-btn-outline"
+              onClick={() => loadDashboard(true)}
+            >
               Tentar novamente
             </Button>
           </Alert>
