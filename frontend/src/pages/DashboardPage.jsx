@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Alert,
@@ -38,14 +38,15 @@ import {
   TradingViewMarketOverview,
   TradingViewSingleTicker,
 } from '../components/TradingViewWidget'
+import { ASSET_TYPE_LABELS, ASSET_TYPE_OPTIONS } from '../utils/constants'
 
-const ASSET_TYPE_LABELS = {
-  stock: { text: 'Ações', color: 'success' },
-  crypto: { text: 'Cripto', color: 'warning' },
-  other: { text: 'Outros Ativos', color: 'primary' },
-}
-
-function DashboardPage({ user, onLogout, onUserUpdated }) {
+function DashboardPage({
+  user,
+  onLogout,
+  onUserUpdated,
+  watchlistSymbols,
+  onWatchlistChange,
+}) {
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -69,20 +70,30 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
   const [refreshingQuotes, setRefreshingQuotes] = useState(false)
   const [modalError, setModalError] = useState('')
 
-  function loadDashboard() {
+  const loadDashboard = useCallback(() => {
+    setLoading(true)
     return getDashboard()
       .then((data) => {
         setDashboard(data)
         setError('')
+        if (onWatchlistChange) {
+          onWatchlistChange(data.assets || [])
+        }
       })
       .catch((err) => setError(err.message))
-  }
+      .finally(() => setLoading(false))
+  }, [onWatchlistChange])
 
   useEffect(() => {
     let active = true
     getDashboard()
       .then((data) => {
-        if (active) setDashboard(data)
+        if (!active) return
+        setDashboard(data)
+        setError('')
+        if (onWatchlistChange) {
+          onWatchlistChange(data.assets || [])
+        }
       })
       .catch((err) => {
         if (active) setError(err.message)
@@ -93,7 +104,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
     return () => {
       active = false
     }
-  }, [user.risk_profile])
+  }, [onWatchlistChange])
 
   function changeViewMode(nextMode) {
     setViewMode(nextMode)
@@ -104,7 +115,6 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
     setRefreshingQuotes(true)
     try {
       await refreshMarketQuotes()
-      window.dispatchEvent(new Event('portfolio:updated'))
       await loadDashboard()
     } catch (err) {
       setError(err.message)
@@ -131,7 +141,10 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
 
   async function lookupTicker(rawTicker, defaultType) {
     const clean = rawTicker.trim().toUpperCase()
-    if (!clean) return
+    if (!clean) {
+      setModalError('Introduz o código do ativo para obter a cotação.')
+      return
+    }
     setTicker(clean)
     if (defaultType) setAssetType(defaultType)
     setModalError('')
@@ -143,6 +156,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
       if (data.name) setAssetName(data.name)
       if (data.current_price != null) setPurchasePrice(String(data.current_price))
     } catch (err) {
+      setPurchasePrice('')
       setModalError(err.message)
     } finally {
       setLoadingQuote(false)
@@ -151,7 +165,10 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
 
   async function handleCreateAsset(e) {
     e.preventDefault()
-    if (!ticker.trim() || !quantity || !purchasePrice) return
+    if (!ticker.trim() || !quantity || !purchasePrice) {
+      setModalError('Preenche o código do ativo, a quantidade e o preço unitário.')
+      return
+    }
     setModalError('')
     setSavingAsset(true)
     try {
@@ -175,7 +192,6 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
       setNotes('')
       setQuote(null)
       closeAddModal()
-      window.dispatchEvent(new Event('portfolio:updated'))
       await loadDashboard()
     } catch (err) {
       setModalError(err.message)
@@ -203,7 +219,13 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
 
   return (
     <div className="min-vh-100">
-      <AppNavbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />
+      <AppNavbar
+        user={user}
+        onLogout={onLogout}
+        onUserUpdated={onUserUpdated}
+        watchlistSymbols={watchlistSymbols}
+        onWatchlistChange={onWatchlistChange}
+      />
 
       <Container className="py-4 px-3 px-md-4">
         <div className="mb-4">
@@ -214,14 +236,21 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
           </p>
         </div>
 
-        {error && <Alert color="warning">{error}</Alert>}
-
         {loading ? (
           <div className="text-center py-5">
             <Spinner className="fintrack-green" />
           </div>
+        ) : error && !dashboard ? (
+          <Alert color="warning" className="d-flex justify-content-between align-items-center">
+            <span>{error}</span>
+            <Button size="sm" className="fintrack-btn-outline" onClick={loadDashboard}>
+              Tentar novamente
+            </Button>
+          </Alert>
         ) : (
           <>
+            {error && <Alert color="warning">{error}</Alert>}
+
             <Row className="g-4 mb-4">
               <Col xs="12" sm="6" lg="3">
                 <Card className="fintrack-card h-100">
@@ -290,7 +319,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                       : 'Cotações em tempo real'}
                 </span>
               </div>
-              <div className="d-flex align-items-center gap-2">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
                 <ButtonGroup size="sm">
                   <Button
                     className={
@@ -428,7 +457,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
         data-bs-theme="dark"
       >
         <ModalHeader toggle={closeAddModal} className="border-bottom px-4 py-3">
-          Adicionar novo ativo
+          Registar operação
         </ModalHeader>
         <ModalBody className="p-4">
           {modalError && (
@@ -456,7 +485,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
             </div>
           )}
 
-          <Form onSubmit={handleCreateAsset}>
+          <Form onSubmit={handleCreateAsset} noValidate>
             <FormGroup className="mb-3">
               <Label for="newAssetTicker" className="small fintrack-muted mb-2">
                 Código do ativo
@@ -467,6 +496,12 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                   className="fintrack-input"
                   value={ticker}
                   onChange={(e) => setTicker(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      lookupTicker(ticker)
+                    }
+                  }}
                   placeholder="Ex: AAPL, NVDA, BTC-USD, VWCE.DE"
                   required
                 />
@@ -481,7 +516,8 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
               </div>
               {quote && (
                 <div className="small fintrack-green mt-2">
-                  {quote.name} — Preço atual: {quote.current_price} {quote.currency}
+                  {quote.name} — Preço atual: {formatNumber(quote.current_price)}{' '}
+                  {quote.currency}
                 </div>
               )}
             </FormGroup>
@@ -516,9 +552,11 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     value={assetType}
                     onChange={(e) => setAssetType(e.target.value)}
                   >
-                    <option value="stock">Ações</option>
-                    <option value="crypto">Cripto</option>
-                    <option value="other">Outros Ativos</option>
+                    {ASSET_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </Input>
                 </FormGroup>
               </Col>
@@ -532,6 +570,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     type="number"
                     step="any"
                     min="0.00000001"
+                    max="1000000000"
                     className="fintrack-input"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
@@ -549,6 +588,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     type="number"
                     step="any"
                     min="0.00000001"
+                    max="1000000000"
                     className="fintrack-input"
                     value={purchasePrice}
                     onChange={(e) => setPurchasePrice(e.target.value)}
@@ -602,7 +642,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                 className="fintrack-btn-primary"
                 disabled={savingAsset}
               >
-                {savingAsset ? <Spinner size="sm" /> : 'Guardar ativo'}
+                {savingAsset ? <Spinner size="sm" /> : 'Guardar operação'}
               </Button>
             </div>
           </Form>

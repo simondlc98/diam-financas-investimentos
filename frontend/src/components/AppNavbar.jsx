@@ -20,44 +20,40 @@ import {
   Spinner,
   UncontrolledDropdown,
 } from 'reactstrap'
-import { formatTicker, getDashboard, updateMe } from '../api/auth'
+import { getDashboard, updateMe } from '../api/auth'
+import { RISK_LABELS, RISK_OPTIONS } from '../utils/constants'
 import { TradingViewTickerTape } from './TradingViewWidget'
 
-const RISK_LABELS = {
-  conservative: 'Conservador',
-  moderate: 'Moderado',
-  aggressive: 'Agressivo',
-}
-
-function AppNavbar({ user, onLogout, onUserUpdated }) {
+function AppNavbar({
+  user,
+  onLogout,
+  onUserUpdated,
+  watchlistSymbols,
+  onWatchlistChange,
+}) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [email, setEmail] = useState(user.email || '')
   const [riskProfile, setRiskProfile] = useState(user.risk_profile || 'moderate')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [tapeSymbols, setTapeSymbols] = useState([])
 
   useEffect(() => {
-    let active = true
-    const loadWatchlist = () => {
-      getDashboard()
-        .then((data) => {
-          if (!active) return
-          const mapped = (data.assets || []).map((item) => ({
-            proName: item.tradingview_symbol || item.ticker,
-            title: formatTicker(item.ticker),
-          }))
-          setTapeSymbols(mapped)
-        })
-        .catch(() => {})
+    // Only fetch /dashboard/ when landing directly on a secondary page (e.g. /ativos/:slug)
+    if (watchlistSymbols !== null) {
+      return
     }
-    loadWatchlist()
-    window.addEventListener('portfolio:updated', loadWatchlist)
+    let active = true
+    getDashboard()
+      .then((data) => {
+        if (active && onWatchlistChange) {
+          onWatchlistChange(data.assets || [])
+        }
+      })
+      .catch(() => {})
     return () => {
       active = false
-      window.removeEventListener('portfolio:updated', loadWatchlist)
     }
-  }, [])
+  }, [watchlistSymbols, onWatchlistChange])
 
   function openSettings() {
     setEmail(user.email || '')
@@ -118,9 +114,9 @@ function AppNavbar({ user, onLogout, onUserUpdated }) {
         </Container>
       </Navbar>
 
-      {tapeSymbols.length > 0 && (
+      {watchlistSymbols && watchlistSymbols.length > 0 && (
         <div className="fintrack-header">
-          <TradingViewTickerTape symbols={tapeSymbols} />
+          <TradingViewTickerTape symbols={watchlistSymbols} />
         </div>
       )}
 
@@ -172,9 +168,11 @@ function AppNavbar({ user, onLogout, onUserUpdated }) {
                 value={riskProfile}
                 onChange={(e) => setRiskProfile(e.target.value)}
               >
-                <option value="conservative">Conservador</option>
-                <option value="moderate">Moderado</option>
-                <option value="aggressive">Agressivo</option>
+                {RISK_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.title}
+                  </option>
+                ))}
               </Input>
             </FormGroup>
             <div className="d-flex justify-content-end gap-2">

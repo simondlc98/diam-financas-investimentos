@@ -180,6 +180,12 @@ body {
   background: rgba(255, 255, 255, 0.04);
 }
 
+.fintrack-btn-outline:focus-visible,
+.fintrack-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 0.2rem rgba(181, 248, 107, 0.28);
+}
+
 .fintrack-badge-mockup {
   background-color: rgba(181, 248, 107, 0.14);
   color: var(--ft-green);

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Container, Spinner } from 'reactstrap'
-import { getMe, logout } from './api/auth'
+import { formatTicker, getMe, logout } from './api/auth'
 import AssetDetailPage from './pages/AssetDetailPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
@@ -19,10 +19,14 @@ function ProtectedRoute({ user, requireOnboardingCompleted, children }) {
 
 function App() {
   const [user, setUser] = useState(null)
+  const [watchlistSymbols, setWatchlistSymbols] = useState(null)
   const [checkingSession, setCheckingSession] = useState(true)
 
   useEffect(() => {
-    const handleUnauthorized = () => setUser(null)
+    const handleUnauthorized = () => {
+      setUser(null)
+      setWatchlistSymbols(null)
+    }
     window.addEventListener('auth:unauthorized', handleUnauthorized)
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
   }, [])
@@ -35,6 +39,15 @@ function App() {
       .finally(() => setCheckingSession(false))
   }, [])
 
+  const handleWatchlistChange = useCallback((assets) => {
+    setWatchlistSymbols(
+      (assets || []).map((item) => ({
+        proName: item.tradingview_symbol || item.ticker,
+        title: formatTicker(item.ticker),
+      })),
+    )
+  }, [])
+
   async function handleLogout() {
     try {
       await logout()
@@ -42,6 +55,7 @@ function App() {
       // Clear local session even if cookie was already invalidated on the server
     } finally {
       setUser(null)
+      setWatchlistSymbols(null)
     }
   }
 
@@ -93,6 +107,8 @@ function App() {
                 user={user}
                 onLogout={handleLogout}
                 onUserUpdated={setUser}
+                watchlistSymbols={watchlistSymbols}
+                onWatchlistChange={handleWatchlistChange}
               />
             </ProtectedRoute>
           }
@@ -105,6 +121,8 @@ function App() {
                 user={user}
                 onLogout={handleLogout}
                 onUserUpdated={setUser}
+                watchlistSymbols={watchlistSymbols}
+                onWatchlistChange={handleWatchlistChange}
               />
             </ProtectedRoute>
           }

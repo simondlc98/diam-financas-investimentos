@@ -21,28 +21,13 @@ import {
 } from 'reactstrap'
 import {
   completeOnboarding,
+  formatNumber,
+  formatQuantity,
   formatTicker,
   getMarketQuote,
   getMarketSuggestions,
 } from '../api/auth'
-
-const RISK_OPTIONS = [
-  {
-    value: 'conservative',
-    title: 'Conservador',
-    description: 'Prioriza segurança, estabilidade e menor risco.',
-  },
-  {
-    value: 'moderate',
-    title: 'Moderado',
-    description: 'Equilíbrio entre crescimento em ações e estabilidade de longo prazo.',
-  },
-  {
-    value: 'aggressive',
-    title: 'Agressivo',
-    description: 'Foco em máximo crescimento, ações tecnológicas e criptomoedas.',
-  },
-]
+import { ASSET_TYPE_OPTIONS, RISK_OPTIONS } from '../utils/constants'
 
 function OnboardingPage({ user, onCompleted, onLogout }) {
   const [step, setStep] = useState(1)
@@ -55,6 +40,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
   const [assetType, setAssetType] = useState('stock')
   const [quantity, setQuantity] = useState('')
   const [purchasePrice, setPurchasePrice] = useState('')
+  const [executedAt, setExecutedAt] = useState('')
   const [notes, setNotes] = useState('')
   const [assets, setAssets] = useState([])
   const [submitting, setSubmitting] = useState(false)
@@ -68,14 +54,19 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
 
   async function loadTickerQuote(ticker, defaultType = 'stock') {
     const clean = ticker.trim().toUpperCase()
-    if (!clean) return
+    if (!clean) {
+      setError('Introduz o código de um ativo para pesquisar.')
+      return
+    }
     setError('')
-    setSelectedTicker(clean)
+    setSelectedTicker('')
+    setPurchasePrice('')
     setAssetType(defaultType)
     setLoadingQuote(true)
     setQuote(null)
     try {
       const data = await getMarketQuote(clean)
+      setSelectedTicker(clean)
       setQuote(data)
       if (data.current_price != null) {
         setPurchasePrice(String(data.current_price))
@@ -89,7 +80,11 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
 
   function handleAddAsset(e) {
     e.preventDefault()
-    if (!selectedTicker || !quantity || !purchasePrice) return
+    if (!selectedTicker || !quantity || !purchasePrice) {
+      setError('Preenche a quantidade e o preço de compra.')
+      return
+    }
+    setError('')
     setAssets((prev) => [
       ...prev,
       {
@@ -98,6 +93,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
         asset_type: assetType,
         quantity,
         purchase_price: purchasePrice,
+        executed_at: executedAt || null,
         notes,
         currency: quote?.currency || 'USD',
       },
@@ -107,6 +103,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
     setQuote(null)
     setQuantity('')
     setPurchasePrice('')
+    setExecutedAt('')
     setNotes('')
   }
 
@@ -170,7 +167,15 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                     <Col md="4" key={opt.value}>
                       <Card
                         role="button"
+                        tabIndex={0}
+                        aria-pressed={active}
                         onClick={() => setRiskProfile(opt.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setRiskProfile(opt.value)
+                          }
+                        }}
                         className="fintrack-card h-100 p-3"
                         style={{
                           borderColor: active ? 'var(--ft-green)' : 'var(--ft-border)',
@@ -253,25 +258,37 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                     </div>
                     <div className="text-end">
                       <div className="fs-5 fw-bold fintrack-green">
-                        {quote.current_price} {quote.currency}
+                        {formatNumber(quote.current_price)} {quote.currency}
                       </div>
                       {quote.day_change_pct !== null && (
                         <div className={`small ${quote.day_change_pct >= 0 ? 'fintrack-green' : 'fintrack-red'}`}>
                           Dia: {quote.day_change_pct >= 0 ? '+' : ''}
-                          {quote.day_change_pct}%
+                          {formatNumber(quote.day_change_pct)}%
                         </div>
                       )}
                     </div>
                   </div>
                   <Row className="g-2 small fintrack-muted mb-3">
-                    <Col sm="4">P/E: {quote.pe_ratio ? quote.pe_ratio.toFixed(2) : 'N/D'}</Col>
-                    <Col sm="4">52s Mín: {quote.fifty_two_week_low ?? 'N/D'}</Col>
-                    <Col sm="4">52s Máx: {quote.fifty_two_week_high ?? 'N/D'}</Col>
+                    <Col sm="4">
+                      P/E: {quote.pe_ratio ? formatNumber(quote.pe_ratio) : 'N/D'}
+                    </Col>
+                    <Col sm="4">
+                      52s Mín:{' '}
+                      {quote.fifty_two_week_low != null
+                        ? formatNumber(quote.fifty_two_week_low)
+                        : 'N/D'}
+                    </Col>
+                    <Col sm="4">
+                      52s Máx:{' '}
+                      {quote.fifty_two_week_high != null
+                        ? formatNumber(quote.fifty_two_week_high)
+                        : 'N/D'}
+                    </Col>
                   </Row>
 
                   <Form onSubmit={handleAddAsset}>
                     <Row className="g-3">
-                      <Col md="4">
+                      <Col md="3">
                         <FormGroup className="mb-2">
                           <Label className="small fintrack-muted">Tipo</Label>
                           <Input
@@ -280,19 +297,22 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                             value={assetType}
                             onChange={(e) => setAssetType(e.target.value)}
                           >
-                            <option value="stock">Ações</option>
-                            <option value="crypto">Cripto</option>
-                            <option value="other">Outros Ativos</option>
+                            {ASSET_TYPE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
                           </Input>
                         </FormGroup>
                       </Col>
-                      <Col md="4">
+                      <Col md="3">
                         <FormGroup className="mb-2">
                           <Label className="small fintrack-muted">Quantidade</Label>
                           <Input
                             type="number"
                             step="any"
-                            min="0.000001"
+                            min="0.00000001"
+                            max="1000000000"
                             className="fintrack-input"
                             value={quantity}
                             onChange={(e) => setQuantity(e.target.value)}
@@ -300,17 +320,29 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                           />
                         </FormGroup>
                       </Col>
-                      <Col md="4">
+                      <Col md="3">
                         <FormGroup className="mb-2">
                           <Label className="small fintrack-muted">Preço de compra</Label>
                           <Input
                             type="number"
                             step="any"
-                            min="0.0001"
+                            min="0.00000001"
+                            max="1000000000"
                             className="fintrack-input"
                             value={purchasePrice}
                             onChange={(e) => setPurchasePrice(e.target.value)}
                             required
+                          />
+                        </FormGroup>
+                      </Col>
+                      <Col md="3">
+                        <FormGroup className="mb-2">
+                          <Label className="small fintrack-muted">Data (opcional)</Label>
+                          <Input
+                            type="date"
+                            className="fintrack-input"
+                            value={executedAt}
+                            onChange={(e) => setExecutedAt(e.target.value)}
                           />
                         </FormGroup>
                       </Col>
@@ -347,8 +379,10 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                       <tr key={`${a.ticker}-${idx}`}>
                         <td className="fw-bold">{formatTicker(a.ticker)}</td>
                         <td>{a.name}</td>
-                        <td>{a.quantity}</td>
-                        <td>{a.purchase_price}</td>
+                        <td>{formatQuantity(a.quantity)}</td>
+                        <td>
+                          {formatNumber(a.purchase_price)} {a.currency}
+                        </td>
                         <td className="text-end">
                           <Button
                             size="sm"
@@ -389,10 +423,17 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                   {RISK_OPTIONS.find((r) => r.value === riskProfile)?.title}
                 </Badge>
               </p>
-              <p className="fintrack-muted small mb-4">
-                Ativos a registar: <strong>{assets.length}</strong>. Este onboarding só
-                corre uma vez e os dados ficam guardados na tua conta.
-              </p>
+              {assets.length === 0 ? (
+                <Alert color="warning" className="py-2 small my-3">
+                  Não adicionaste nenhum ativo. Podes concluir agora e adicionar ativos mais
+                  tarde no dashboard.
+                </Alert>
+              ) : (
+                <p className="fintrack-muted small mb-4">
+                  Ativos a registar: <strong>{assets.length}</strong>. Este onboarding só
+                  corre uma vez e os dados ficam guardados na tua conta.
+                </p>
+              )}
               <div className="d-flex justify-content-between">
                 <Button className="fintrack-btn-outline" onClick={() => setStep(2)}>
                   Voltar

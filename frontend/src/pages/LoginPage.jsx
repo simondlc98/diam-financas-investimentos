@@ -27,6 +27,7 @@ function LoginPage({ onAuthenticated }) {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -48,8 +49,14 @@ function LoginPage({ onAuthenticated }) {
         const data = await login({ username, password })
         onAuthenticated(data.user)
       } else {
+        if (password !== confirmPassword) {
+          setError('As palavras-passe não coincidem.')
+          setSubmitting(false)
+          return
+        }
         await register({ username, email, password })
         setPassword('')
+        setConfirmPassword('')
         setMode('login')
         setSuccess('Conta criada com sucesso! Inicia sessão para continuar.')
       }
@@ -89,10 +96,12 @@ function LoginPage({ onAuthenticated }) {
           <Col xs="12" sm="10" md="8" lg="6" xl="5" className="d-flex">
             <Card className="fintrack-card shadow-lg w-100 align-self-center">
               <CardHeader className="bg-transparent border-0 pt-4 px-4 pb-0">
-                <Nav tabs justified className="fintrack-tabs">
-                  <NavItem>
+                <Nav tabs justified className="fintrack-tabs" role="tablist">
+                  <NavItem role="presentation">
                     <NavLink
                       href="#login"
+                      role="tab"
+                      aria-selected={mode === 'login'}
                       active={mode === 'login'}
                       onClick={(e) => {
                         e.preventDefault()
@@ -102,9 +111,11 @@ function LoginPage({ onAuthenticated }) {
                       Entrar
                     </NavLink>
                   </NavItem>
-                  <NavItem>
+                  <NavItem role="presentation">
                     <NavLink
                       href="#register"
+                      role="tab"
+                      aria-selected={mode === 'register'}
                       active={mode === 'register'}
                       onClick={(e) => {
                         e.preventDefault()
@@ -192,6 +203,28 @@ function LoginPage({ onAuthenticated }) {
                       }
                     />
                   </FormGroup>
+
+                  {mode === 'register' && (
+                    <FormGroup className="mb-3">
+                      <Label
+                        for="confirmPassword"
+                        className="small fintrack-muted mb-2"
+                      >
+                        Confirmar palavra-passe
+                      </Label>
+                      <Input
+                        id="confirmPassword"
+                        type="password"
+                        className="fintrack-input"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Repete a palavra-passe"
+                        minLength={6}
+                        required
+                        autoComplete="new-password"
+                      />
+                    </FormGroup>
+                  )}
 
                   <Button
                     type="submit"

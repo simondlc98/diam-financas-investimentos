@@ -17,6 +17,7 @@ import {
   Table,
 } from 'reactstrap'
 import {
+  formatDate,
   formatDateTime,
   formatNumber,
   formatQuantity,
@@ -31,14 +32,15 @@ import {
   TradingViewSymbolInfo,
   TradingViewSymbolNews,
 } from '../components/TradingViewWidget'
+import { ASSET_TYPE_LABELS } from '../utils/constants'
 
-const ASSET_TYPE_LABELS = {
-  stock: { text: 'Ações', color: 'success' },
-  crypto: { text: 'Cripto', color: 'warning' },
-  other: { text: 'Outros Ativos', color: 'primary' },
-}
-
-function AssetDetailPage({ user, onLogout, onUserUpdated }) {
+function AssetDetailPage({
+  user,
+  onLogout,
+  onUserUpdated,
+  watchlistSymbols,
+  onWatchlistChange,
+}) {
   const { slug } = useParams()
   const [asset, setAsset] = useState(null)
   const [showPurchases, setShowPurchases] = useState(false)
@@ -74,7 +76,13 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
 
   return (
     <div className="min-vh-100">
-      <AppNavbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />
+      <AppNavbar
+        user={user}
+        onLogout={onLogout}
+        onUserUpdated={onUserUpdated}
+        watchlistSymbols={watchlistSymbols}
+        onWatchlistChange={onWatchlistChange}
+      />
 
       <Container className="py-4">
         <div className="mb-3">
@@ -231,7 +239,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                               </Badge>
                             </td>
                             <td className="fintrack-muted small">
-                              {p.executed_at || '—'}
+                              {formatDate(p.executed_at) || '—'}
                             </td>
                             <td>{formatQuantity(p.quantity)}</td>
                             <td>
@@ -289,7 +297,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                     </Card>
                   </Col>
                 )}
-                <Col lg={isStock ? '12' : '12'}>
+                <Col lg="12">
                   <Card className="fintrack-card h-100">
                     <CardHeader className="bg-transparent border-bottom fw-semibold py-3">
                       Notícias
@@ -304,7 +312,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
               <p className="fintrack-muted small text-end mt-4 mb-0">
                 {isStock
                   ? asset.last_synced_date
-                    ? `Última atualização dos dados históricos (${formatTicker(asset.ticker)}): ${asset.last_synced_date}.`
+                    ? `Última atualização dos dados históricos (${formatTicker(asset.ticker)}): ${formatDate(asset.last_synced_date)}.`
                     : `Dados históricos (${formatTicker(asset.ticker)}) ainda não atualizados.`
                   : `Ativos do tipo ${badge.text} não guardam histórico diário.`}
               </p>

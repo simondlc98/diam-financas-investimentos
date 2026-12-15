@@ -1,21 +1,43 @@
-function extractErrorMessage(data) {
+function translateStatusFallback(statusCode) {
+  if (statusCode === 401) {
+    return 'Sessão inválida ou expirada. Inicia sessão novamente.'
+  }
+  if (statusCode === 429) {
+    return 'Demasiados pedidos seguidos. Aguarda um momento antes de tentar novamente.'
+  }
+  if (statusCode >= 500) {
+    return 'Erro interno do servidor. Tenta novamente mais tarde.'
+  }
+  return 'Não foi possível concluir o pedido.'
+}
+
+function extractErrorMessage(data, statusCode) {
   if (!data) {
-    return 'Ocorreu um erro inesperado.'
+    return translateStatusFallback(statusCode)
+  }
+  if (statusCode === 429) {
+    return translateStatusFallback(429)
   }
   if (typeof data === 'string') {
     return data
   }
   if (Array.isArray(data)) {
     for (const item of data) {
-      const msg = extractErrorMessage(item)
-      if (msg && msg !== 'Não foi possível concluir o pedido.') {
+      const msg = extractErrorMessage(item, statusCode)
+      if (msg && msg !== translateStatusFallback(statusCode)) {
         return msg
       }
     }
-    return 'Não foi possível concluir o pedido.'
+    return translateStatusFallback(statusCode)
   }
   if (typeof data === 'object') {
     if (typeof data.detail === 'string') {
+      if (
+        statusCode === 401 &&
+        data.detail.toLowerCase().includes('authentication credentials')
+      ) {
+        return translateStatusFallback(401)
+      }
       return data.detail
     }
     if (Array.isArray(data.non_field_errors) && data.non_field_errors.length > 0) {
@@ -27,19 +49,19 @@ function extractErrorMessage(data) {
         return `${key}: ${val}`
       }
       if (Array.isArray(val) && val.length > 0) {
-        const nested = extractErrorMessage(val)
-        if (nested && nested !== 'Não foi possível concluir o pedido.') {
+        const nested = extractErrorMessage(val, statusCode)
+        if (nested && nested !== translateStatusFallback(statusCode)) {
           return nested
         }
       } else if (val && typeof val === 'object') {
-        const nested = extractErrorMessage(val)
-        if (nested && nested !== 'Não foi possível concluir o pedido.') {
+        const nested = extractErrorMessage(val, statusCode)
+        if (nested && nested !== translateStatusFallback(statusCode)) {
           return nested
         }
       }
     }
   }
-  return 'Não foi possível concluir o pedido.'
+  return translateStatusFallback(statusCode)
 }
 
 async function request(path, options = {}) {
@@ -49,18 +71,23 @@ async function request(path, options = {}) {
     ...fetchOptions.headers,
   }
 
-  const response = await fetch(`/api${path}`, {
-    ...fetchOptions,
-    credentials: 'same-origin',
-    headers,
-  })
+  let response
+  try {
+    response = await fetch(`/api${path}`, {
+      ...fetchOptions,
+      credentials: 'same-origin',
+      headers,
+    })
+  } catch {
+    throw new Error('Não foi possível ligar ao servidor. Verifica a tua ligação.')
+  }
 
   const data = await response.json().catch(() => null)
   if (response.status === 401 && includeAuth) {
     window.dispatchEvent(new Event('auth:unauthorized'))
   }
   if (!response.ok) {
-    throw new Error(extractErrorMessage(data))
+    throw new Error(extractErrorMessage(data, response.status))
   }
   return data
 }
@@ -164,6 +191,17 @@ export function formatDateTime(isoString) {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+  })
+}
+
+export function formatDate(isoDate) {
+  if (!isoDate) return null
+  const dt = new Date(`${isoDate}T00:00:00`)
+  if (Number.isNaN(dt.getTime())) return isoDate
+  return dt.toLocaleDateString('pt-PT', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
   })
 }
 

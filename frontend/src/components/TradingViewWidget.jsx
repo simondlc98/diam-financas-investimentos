@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function TradingViewWidget({ scriptSrc, config, height }) {
   const containerRef = useRef(null)
+  const [loadError, setLoadError] = useState(false)
   const configJson = JSON.stringify(config)
 
   useEffect(() => {
@@ -22,12 +23,24 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     script.type = 'text/javascript'
     script.async = true
     script.innerHTML = configJson
+    script.onerror = () => setLoadError(true)
     container.appendChild(script)
 
     return () => {
       container.innerHTML = ''
     }
   }, [scriptSrc, configJson, height])
+
+  if (loadError) {
+    return (
+      <div
+        className="d-flex align-items-center justify-content-center fintrack-muted small px-3"
+        style={height ? { height: `${height}px` } : { minHeight: '46px' }}
+      >
+        Não foi possível carregar o widget de mercado em tempo real.
+      </div>
+    )
+  }
 
   return (
     <div
@@ -110,26 +123,6 @@ export function TradingViewSymbolNews({ symbol }) {
         height: 420,
         colorTheme: 'dark',
         locale: 'pt',
-      }}
-    />
-  )
-}
-
-export function TradingViewTechnicalAnalysis({ symbol }) {
-  return (
-    <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js"
-      height={420}
-      config={{
-        interval: '1D',
-        width: '100%',
-        isTransparent: true,
-        height: 420,
-        symbol,
-        showIntervalTabs: true,
-        displayMode: 'single',
-        locale: 'pt',
-        colorTheme: 'dark',
       }}
     />
   )
