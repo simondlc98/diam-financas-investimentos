@@ -100,3 +100,29 @@ class Transaction(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.title} ({self.amount})"
+
+
+class StockSyncMetadata(models.Model):
+    ticker = models.CharField(max_length=20, unique=True)
+    last_synced_date = models.DateField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.ticker} (último sync: {self.last_synced_date})"
+
+
+class StockDailyHistory(models.Model):
+    ticker = models.CharField(max_length=20, db_index=True)
+    date = models.DateField()
+    open_price = models.DecimalField(max_digits=16, decimal_places=4)
+    high_price = models.DecimalField(max_digits=16, decimal_places=4)
+    low_price = models.DecimalField(max_digits=16, decimal_places=4)
+    close_price = models.DecimalField(max_digits=16, decimal_places=4)
+    volume = models.BigIntegerField(default=0)
+
+    class Meta:
+        unique_together = ("ticker", "date")
+        ordering = ["date"]
+
+    def __str__(self):
+        return f"{self.ticker} {self.date}: {self.close_price}"

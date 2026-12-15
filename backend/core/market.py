@@ -1,4 +1,10 @@
+from decimal import Decimal
+
 import yfinance as yf
+from django.db import transaction
+from django.utils import timezone
+
+from .models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
 
 SUGGESTED_ASSETS = [
     {
@@ -118,3 +124,90 @@ def to_tradingview_symbol(raw_ticker, asset_type=None):
     if symbol.endswith(".LS"):
         return f"EURONEXT:{symbol[:-3]}"
     return symbol
+
+
+def _to_decimal(value, default="0.0000"):
+    if value is None:
+        return Decimal(default)
+    try:
+        return Decimal(str(round(float(value), 4)))
+    except (TypeError, ValueError):
+        return Decimal(default)
+
+
+def sync_stock_history(raw_ticker, force=False):
+    """Fetch and store daily EOD bars for a stock ticker, at most once per day."""
+    symbol = (raw_ticker or "").strip().upper()
+    if not symbol:
+        return False
+
+    today = timezone.localdate()
+    meta, _ = StockSyncMetadata.objects.get_or_create(ticker=symbol)
+    has_rows = StockDailyHistory.objects.filter(ticker=symbol).exists()
+
+    if not force and meta.last_synced_date == today and has_rows:
+        return False
+
+    period = "5d" if has_rows else "1y"
+    try:
+        hist = yf.Ticker(symbol).history(period=period, interval="1d")
+    except Exception:
+        return False
+
+    if hist is None or hist.empty:
+        return False
+
+    with transaction.atomic():
+        for idx, row in hist.iterrows():
+            bar_date = idx.date() if hasattr(idx, "date") else idx
+            StockDailyHistory.objects.update_or_create(
+                ticker=symbol,
+                date=bar_date,
+                defaults={
+                    "open_price": _to_decimal(row.get("Open")),
+                    "high_price": _to_decimal(row.get("High")),
+                    "low_price": _to_decimal(row.get("Low")),
+                    "close_price": _to_decimal(row.get("Close")),
+                    "volume": int(row.get("Volume") or 0),
+                },
+            )
+        meta.last_synced_date = today
+        meta.save(update_fields=["last_synced_date", "updated_at"])
+
+    return True
+
+
+def get_stock_history(raw_ticker, limit=365):
+    """Return shared daily EOD history for a stock ticker."""
+    symbol = (raw_ticker or "").strip().upper()
+    if not symbol:
+        return []
+    qs = StockDailyHistory.objects.filter(ticker=symbol).order_by("-date")[:limit]
+    return [
+        {
+            "date": item.date.isoformat(),
+            "open": float(item.open_price),
+            "high": float(item.high_price),
+            "low": float(item.low_price),
+            "close": float(item.close_price),
+            "volume": item.volume,
+        }
+        for item in reversed(list(qs))
+    ]
+
+
+def sync_all_stocks_history(force=False):
+    """Sync daily EOD history once per unique stock ticker across all portfolios."""
+    tickers = (
+        PortfolioAsset.objects.filter(asset_type=PortfolioAsset.AssetType.STOCK)
+        .values_list("ticker", flat=True)
+        .distinct()
+    )
+    synced = []
+    skipped = []
+    for ticker in tickers:
+        if sync_stock_history(ticker, force=force):
+            synced.append(ticker)
+        else:
+            skipped.append(ticker)
+    return {"synced": synced, "skipped": skipped}

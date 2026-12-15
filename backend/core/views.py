@@ -8,7 +8,13 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .market import SUGGESTED_ASSETS, fetch_ticker_info, to_tradingview_symbol
+from .market import (
+    SUGGESTED_ASSETS,
+    fetch_ticker_info,
+    get_stock_history,
+    sync_stock_history,
+    to_tradingview_symbol,
+)
 from .models import PortfolioAsset
 from .serializers import (
     CompleteOnboardingSerializer,
@@ -124,6 +130,8 @@ def complete_onboarding_view(request):
                 notes=item.get("notes", ""),
                 market_snapshot=snapshot,
             )
+            if item["asset_type"] == PortfolioAsset.AssetType.STOCK:
+                sync_stock_history(ticker)
 
         profile.risk_profile = serializer.validated_data["risk_profile"]
         profile.onboarding_completed = True
@@ -276,6 +284,11 @@ def asset_detail_view(request, slug):
     pnl = current_value - invested
     pnl_pct = (pnl / invested * Decimal("100")) if invested > 0 else Decimal("0")
 
+    daily_history = []
+    if asset.asset_type == PortfolioAsset.AssetType.STOCK:
+        sync_stock_history(asset.ticker)
+        daily_history = get_stock_history(asset.ticker)
+
     data = PortfolioAssetSerializer(asset).data
     data.update(
         {
@@ -287,6 +300,7 @@ def asset_detail_view(request, slug):
             "saved_market_data": saved_snapshot,
             "live_market_data": live_quote,
             "tradingview_symbol": to_tradingview_symbol(asset.ticker, asset.asset_type),
+            "daily_history": daily_history,
         }
     )
     return Response(data)

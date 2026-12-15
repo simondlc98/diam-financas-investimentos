@@ -13,7 +13,7 @@ PYTHON := $(shell \
 MANAGE := cd backend && "$(PYTHON)" manage.py
 NPM    := npm --prefix frontend
 
-.PHONY: help venv install dev up backend frontend makemigrations migrate db shell superuser test build
+.PHONY: help venv install dev up backend frontend makemigrations migrate db sync-stocks shell superuser test build
 
 help: ## Mostra os comandos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -58,6 +58,9 @@ migrate: ## Aplica migrações pendentes na base de dados
 	$(MANAGE) migrate
 
 db: makemigrations migrate ## Gera e aplica migrações (makemigrations + migrate)
+
+sync-stocks: ## Atualiza histórico diário (EOD) das ações via yfinance
+	$(MANAGE) sync_stock_history
 
 shell: ## Abre a Django shell
 	$(MANAGE) shell

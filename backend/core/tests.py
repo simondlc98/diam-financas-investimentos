@@ -1,13 +1,16 @@
+from datetime import date
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import pandas as pd
 from django.contrib.auth.models import User
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
-from .models import PortfolioAsset, UserProfile
+from .market import sync_all_stocks_history, sync_stock_history
+from .models import PortfolioAsset, StockDailyHistory, UserProfile
 
 
 class AuthAPITests(APITestCase):
@@ -191,3 +194,59 @@ class OnboardingAndDashboardTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_a.key}")
         res_a = self.client.get(reverse("asset-detail", kwargs={"slug": asset_b.slug}))
         self.assertEqual(res_a.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(StockDailyHistory.objects.count(), 0)
+
+
+class SharedStockHistoryTests(APITestCase):
+    @patch("core.market.yf.Ticker")
+    def test_stock_history_is_shared_and_fetched_once_per_day(self, mock_yf_ticker):
+        df = pd.DataFrame(
+            {
+                "Open": [180.0, 182.0],
+                "High": [185.0, 186.0],
+                "Low": [179.0, 181.0],
+                "Close": [184.5, 185.75],
+                "Volume": [1000000, 1200000],
+            },
+            index=pd.to_datetime([date(2026, 12, 11), date(2026, 12, 12)]),
+        )
+        ticker_instance = MagicMock()
+        ticker_instance.history.return_value = df
+        mock_yf_ticker.return_value = ticker_instance
+
+        u1 = User.objects.create_user(username="u1", password="password123")
+        u2 = User.objects.create_user(username="u2", password="password123")
+        PortfolioAsset.objects.create(
+            user=u1,
+            ticker="AAPL",
+            name="Apple",
+            asset_type=PortfolioAsset.AssetType.STOCK,
+            quantity=Decimal("1"),
+            purchase_price=Decimal("180.00"),
+        )
+        PortfolioAsset.objects.create(
+            user=u2,
+            ticker="AAPL",
+            name="Apple",
+            asset_type=PortfolioAsset.AssetType.STOCK,
+            quantity=Decimal("3"),
+            purchase_price=Decimal("182.00"),
+        )
+        PortfolioAsset.objects.create(
+            user=u1,
+            ticker="BTC-USD",
+            name="Bitcoin",
+            asset_type=PortfolioAsset.AssetType.CRYPTO,
+            quantity=Decimal("0.1"),
+            purchase_price=Decimal("50000.00"),
+        )
+
+        result_first = sync_all_stocks_history()
+        self.assertEqual(result_first["synced"], ["AAPL"])
+        self.assertEqual(mock_yf_ticker.call_count, 1)
+        self.assertEqual(StockDailyHistory.objects.filter(ticker="AAPL").count(), 2)
+        self.assertFalse(StockDailyHistory.objects.filter(ticker="BTC-USD").exists())
+
+        # Second call on the same day uses cached DB rows without calling yfinance
+        self.assertFalse(sync_stock_history("AAPL"))
+        self.assertEqual(mock_yf_ticker.call_count, 1)
