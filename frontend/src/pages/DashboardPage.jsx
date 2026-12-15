@@ -4,6 +4,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonGroup,
   Card,
   CardBody,
   CardFooter,
@@ -31,7 +32,10 @@ import {
 } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 import MonteCarloPanel from '../components/MonteCarloPanel'
-import { TradingViewSingleTicker } from '../components/TradingViewWidget'
+import {
+  TradingViewMarketOverview,
+  TradingViewSingleTicker,
+} from '../components/TradingViewWidget'
 
 const ASSET_TYPE_LABELS = {
   stock: { text: 'Ações', color: 'success' },
@@ -43,6 +47,9 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [viewMode, setViewMode] = useState(
+    () => localStorage.getItem('dashboard_view_mode') || 'grid',
+  )
 
   const [modalOpen, setModalOpen] = useState(false)
   const [suggestions, setSuggestions] = useState([])
@@ -82,6 +89,11 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
       active = false
     }
   }, [user.risk_profile])
+
+  function changeViewMode(nextMode) {
+    setViewMode(nextMode)
+    localStorage.setItem('dashboard_view_mode', nextMode)
+  }
 
   function openAddModal() {
     setModalOpen(true)
@@ -246,19 +258,49 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                   Cotações em tempo real
                 </span>
               </div>
-              <Button
-                size="sm"
-                className="fintrack-btn-primary"
-                onClick={openAddModal}
-              >
-                + Adicionar ativo
-              </Button>
+              <div className="d-flex align-items-center gap-2">
+                <ButtonGroup size="sm">
+                  <Button
+                    className={
+                      viewMode === 'grid'
+                        ? 'fintrack-btn-primary'
+                        : 'fintrack-btn-outline'
+                    }
+                    onClick={() => changeViewMode('grid')}
+                  >
+                    Grid
+                  </Button>
+                  <Button
+                    className={
+                      viewMode === 'list'
+                        ? 'fintrack-btn-primary'
+                        : 'fintrack-btn-outline'
+                    }
+                    onClick={() => changeViewMode('list')}
+                  >
+                    List
+                  </Button>
+                </ButtonGroup>
+                <Button
+                  size="sm"
+                  className="fintrack-btn-primary"
+                  onClick={openAddModal}
+                >
+                  + Adicionar ativo
+                </Button>
+              </div>
             </div>
 
             {assets.length === 0 ? (
               <Card className="fintrack-card">
                 <CardBody className="p-4 text-center fintrack-muted">
                   Ainda não tens ações, criptos ou ativos registados na tua conta.
+                </CardBody>
+              </Card>
+            ) : viewMode === 'list' ? (
+              <Card className="fintrack-card">
+                <CardBody className="p-2">
+                  <TradingViewMarketOverview assets={assets} />
                 </CardBody>
               </Card>
             ) : (

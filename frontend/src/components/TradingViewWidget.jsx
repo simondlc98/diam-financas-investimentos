@@ -167,3 +167,61 @@ export function TradingViewCompanyProfile({ symbol }) {
     />
   )
 }
+
+export function TradingViewMarketOverview({ assets }) {
+  const toTvItem = (item) => ({
+    s: item.tradingview_symbol || item.ticker,
+    d: `${String(item.ticker || '').replaceAll('-', '.')} — ${item.name}`,
+  })
+
+  const tabs = [
+    {
+      title: 'Todos',
+      symbols: assets.map(toTvItem),
+    },
+  ]
+
+  const stocks = assets.filter((a) => a.asset_type === 'stock')
+  if (stocks.length > 0) {
+    tabs.push({ title: 'Ações', symbols: stocks.map(toTvItem) })
+  }
+
+  const cryptos = assets.filter((a) => a.asset_type === 'crypto')
+  if (cryptos.length > 0) {
+    tabs.push({ title: 'Cripto', symbols: cryptos.map(toTvItem) })
+  }
+
+  const others = assets.filter((a) => a.asset_type === 'other')
+  if (others.length > 0) {
+    tabs.push({ title: 'Outros', symbols: others.map(toTvItem) })
+  }
+
+  return (
+    <TradingViewWidget
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js"
+      height={520}
+      config={{
+        colorTheme: 'dark',
+        dateRange: '1M',
+        showChart: true,
+        locale: 'pt',
+        width: '100%',
+        height: 520,
+        largeChartUrl: '',
+        isTransparent: true,
+        showSymbolLogo: true,
+        showFloatingTooltip: false,
+        plotLineColorGrowing: 'rgba(181, 248, 107, 1)',
+        plotLineColorFalling: 'rgba(255, 82, 95, 1)',
+        gridLineColor: 'rgba(43, 48, 56, 0)',
+        scaleFontColor: 'rgba(146, 152, 163, 1)',
+        belowLineFillColorGrowing: 'rgba(181, 248, 107, 0.12)',
+        belowLineFillColorFalling: 'rgba(255, 82, 95, 0.12)',
+        belowLineFillColorGrowingBottom: 'rgba(181, 248, 107, 0)',
+        belowLineFillColorFallingBottom: 'rgba(255, 82, 95, 0)',
+        symbolActiveColor: 'rgba(181, 248, 107, 0.12)',
+        tabs,
+      }}
+    />
+  )
+}
