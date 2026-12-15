@@ -1,17 +1,3 @@
-const TOKEN_KEY = 'auth_token'
-
-export function getStoredToken() {
-  return localStorage.getItem(TOKEN_KEY)
-}
-
-export function setStoredToken(token) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token)
-  } else {
-    localStorage.removeItem(TOKEN_KEY)
-  }
-}
-
 function extractErrorMessage(data) {
   if (!data) {
     return 'Ocorreu um erro inesperado.'
@@ -58,23 +44,19 @@ function extractErrorMessage(data) {
 
 async function request(path, options = {}) {
   const { includeAuth = true, ...fetchOptions } = options
-  const token = includeAuth ? getStoredToken() : null
   const headers = {
     'Content-Type': 'application/json',
     ...fetchOptions.headers,
   }
-  if (token) {
-    headers.Authorization = `Token ${token}`
-  }
 
   const response = await fetch(`/api${path}`, {
     ...fetchOptions,
+    credentials: 'same-origin',
     headers,
   })
 
   const data = await response.json().catch(() => null)
   if (response.status === 401 && includeAuth) {
-    setStoredToken(null)
     window.dispatchEvent(new Event('auth:unauthorized'))
   }
   if (!response.ok) {

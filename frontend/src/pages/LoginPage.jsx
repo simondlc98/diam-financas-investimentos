@@ -20,7 +20,7 @@ import {
   Row,
   Spinner,
 } from 'reactstrap'
-import { login, register, setStoredToken } from '../api/auth'
+import { login, register } from '../api/auth'
 
 function LoginPage({ onAuthenticated }) {
   const [mode, setMode] = useState('login')
@@ -29,25 +29,30 @@ function LoginPage({ onAuthenticated }) {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
   function switchMode(nextMode) {
     setMode(nextMode)
     setError('')
+    setSuccess('')
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
+    setSuccess('')
     setSubmitting(true)
 
     try {
-      const data =
-        mode === 'login'
-          ? await login({ username, password })
-          : await register({ username, email, password })
-
-      setStoredToken(data.token)
-      onAuthenticated(data.user)
+      if (mode === 'login') {
+        const data = await login({ username, password })
+        onAuthenticated(data.user)
+      } else {
+        await register({ username, email, password })
+        setPassword('')
+        setMode('login')
+        setSuccess('Conta criada com sucesso! Inicia sessão para continuar.')
+      }
     } catch (err) {
       setError(err.message)
     } finally {
@@ -120,6 +125,12 @@ function LoginPage({ onAuthenticated }) {
                     ? 'Acede ao teu portfólio de ações, criptos e ativos.'
                     : 'Regista-te para começar a acompanhar o teu portfólio.'}
                 </p>
+
+                {success && (
+                  <Alert color="success" className="py-2 small">
+                    {success}
+                  </Alert>
+                )}
 
                 {error && (
                   <Alert color="warning" className="py-2 small">

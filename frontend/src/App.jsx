@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Container, Spinner } from 'reactstrap'
-import { getMe, getStoredToken, logout, setStoredToken } from './api/auth'
+import { getMe, logout } from './api/auth'
 import AssetDetailPage from './pages/AssetDetailPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
@@ -19,9 +19,7 @@ function ProtectedRoute({ user, requireOnboardingCompleted, children }) {
 
 function App() {
   const [user, setUser] = useState(null)
-  const [checkingSession, setCheckingSession] = useState(() =>
-    Boolean(getStoredToken()),
-  )
+  const [checkingSession, setCheckingSession] = useState(true)
 
   useEffect(() => {
     const handleUnauthorized = () => setUser(null)
@@ -30,13 +28,10 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const token = getStoredToken()
-    if (!token) {
-      return
-    }
+    localStorage.removeItem('auth_token')
     getMe()
       .then((profile) => setUser(profile))
-      .catch(() => setStoredToken(null))
+      .catch(() => setUser(null))
       .finally(() => setCheckingSession(false))
   }, [])
 
@@ -44,9 +39,8 @@ function App() {
     try {
       await logout()
     } catch {
-      // Clear local session even if token was already invalidated on the server
+      // Clear local session even if cookie was already invalidated on the server
     } finally {
-      setStoredToken(null)
       setUser(null)
     }
   }
