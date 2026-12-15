@@ -35,12 +35,6 @@ const ASSET_TYPE_LABELS = {
   other: { text: 'Outros Ativos', color: 'primary' },
 }
 
-const RISK_LABELS = {
-  conservative: 'Conservador',
-  moderate: 'Moderado',
-  aggressive: 'Agressivo',
-}
-
 function DashboardPage({ user, onLogout, onUserUpdated }) {
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -168,17 +162,12 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
       <AppNavbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />
 
       <Container className="py-4 px-3 px-md-4">
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-          <div>
-            <div className="fintrack-label mb-1">PORTFÓLIO DE ATIVOS</div>
-            <h2 className="mb-1">Olá, {user.username}</h2>
-            <p className="fintrack-muted small mb-0">
-              Tracking privado de ações, criptos e outros ativos
-            </p>
-          </div>
-          <Badge pill className="fintrack-badge-mockup px-3 py-2">
-            Perfil: {RISK_LABELS[user.risk_profile] || user.risk_profile}
-          </Badge>
+        <div className="mb-4">
+          <div className="fintrack-label mb-1">PORTFÓLIO DE ATIVOS</div>
+          <h2 className="mb-1">Olá, {user.username}</h2>
+          <p className="fintrack-muted small mb-0">
+            Tracking privado de ações, criptos e outros ativos
+          </p>
         </div>
 
         {error && <Alert color="warning">{error}</Alert>}
