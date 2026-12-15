@@ -21,6 +21,7 @@ import {
 } from 'reactstrap'
 import {
   completeOnboarding,
+  formatTicker,
   getMarketQuote,
   getMarketSuggestions,
 } from '../api/auth'
@@ -211,7 +212,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                     outline={selectedTicker !== item.ticker}
                     onClick={() => loadTickerQuote(item.ticker, item.asset_type)}
                   >
-                    {item.ticker} — {item.name}
+                    {formatTicker(item.ticker)} — {item.name}
                   </Button>
                 ))}
               </div>
@@ -245,7 +246,8 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                   <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                     <div>
                       <h5 className="mb-0">
-                        {quote.ticker} <span className="fintrack-muted fs-6">— {quote.name}</span>
+                        {formatTicker(quote.ticker)}{' '}
+                        <span className="fintrack-muted fs-6">— {quote.name}</span>
                       </h5>
                       <div className="fintrack-muted small">Setor: {quote.sector}</div>
                     </div>
@@ -343,7 +345,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                   <tbody>
                     {assets.map((a, idx) => (
                       <tr key={`${a.ticker}-${idx}`}>
-                        <td className="fw-bold">{a.ticker}</td>
+                        <td className="fw-bold">{formatTicker(a.ticker)}</td>
                         <td>{a.name}</td>
                         <td>{a.quantity}</td>
                         <td>{a.purchase_price}</td>

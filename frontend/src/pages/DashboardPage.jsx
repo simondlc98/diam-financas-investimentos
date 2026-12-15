@@ -22,6 +22,7 @@ import {
 } from 'reactstrap'
 import {
   createAsset,
+  formatTicker,
   getDashboard,
   getMarketQuote,
   getMarketSuggestions,
@@ -285,7 +286,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                               to={`/ativos/${item.slug}`}
                               className="fw-bold fintrack-green text-decoration-none"
                             >
-                              {item.ticker}
+                              {formatTicker(item.ticker)}
                             </Link>
                             <Badge color={badge.color}>{badge.text}</Badge>
                           </div>
@@ -362,7 +363,7 @@ function DashboardPage({ user, onLogout, onUserUpdated }) {
                     outline={ticker !== item.ticker}
                     onClick={() => lookupTicker(item.ticker, item.asset_type)}
                   >
-                    {item.ticker}
+                    {formatTicker(item.ticker)}
                   </Button>
                 ))}
               </div>

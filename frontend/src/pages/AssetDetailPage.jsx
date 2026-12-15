@@ -16,7 +16,7 @@ import {
   Spinner,
   Table,
 } from 'reactstrap'
-import { getAssetDetail } from '../api/auth'
+import { formatTicker, getAssetDetail } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 import {
   TradingViewAdvancedChart,
@@ -90,7 +90,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                 <div>
                   <div className="fintrack-label mb-1">DETALHE DO ATIVO</div>
                   <h2 className="mb-1">
-                    {asset.ticker}{' '}
+                    {formatTicker(asset.ticker)}{' '}
                     <span className="fintrack-muted fs-5">— {asset.name}</span>
                   </h2>
                 </div>
@@ -183,7 +183,7 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
                   toggle={() => setShowPurchases(false)}
                   className="border-bottom px-4 py-3"
                 >
-                  Compras registadas — {asset.ticker}
+                  Compras registadas — {formatTicker(asset.ticker)}
                 </ModalHeader>
                 <ModalBody className="p-0">
                   <Table responsive hover className="fintrack-table mb-0">
@@ -274,8 +274,8 @@ function AssetDetailPage({ user, onLogout, onUserUpdated }) {
               <p className="fintrack-muted small text-end mt-4 mb-0">
                 {isStock
                   ? asset.last_synced_date
-                    ? `Último dia de sincronização dos dados históricos (${asset.ticker}) via yfinance: ${asset.last_synced_date}.`
-                    : `Dados históricos (${asset.ticker}) via yfinance ainda não sincronizados.`
+                    ? `Último dia de sincronização dos dados históricos (${formatTicker(asset.ticker)}) via yfinance: ${asset.last_synced_date}.`
+                    : `Dados históricos (${formatTicker(asset.ticker)}) via yfinance ainda não sincronizados.`
                   : `Ativos do tipo ${badge.text} não armazenam histórico diário no yfinance.`}
               </p>
             </>

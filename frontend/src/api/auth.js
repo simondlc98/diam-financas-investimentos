@@ -144,6 +144,10 @@ export function getPortfolioOptimization() {
   return request('/portfolio/optimize/')
 }
 
+export function formatTicker(ticker) {
+  return String(ticker || '').replaceAll('-', '.')
+}
+
 export function logout() {
   return request('/auth/logout/', {
     method: 'POST',

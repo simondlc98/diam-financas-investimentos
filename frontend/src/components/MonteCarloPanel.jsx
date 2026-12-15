@@ -9,7 +9,7 @@ import {
   Row,
   Table,
 } from 'reactstrap'
-import { getPortfolioOptimization } from '../api/auth'
+import { formatTicker, getPortfolioOptimization } from '../api/auth'
 
 const ACTION_COLORS = {
   Reforçar: 'success',
@@ -110,7 +110,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
                 <tbody>
                   {data.recommended.allocations.map((row) => (
                     <tr key={row.ticker}>
-                      <td className="fw-bold">{row.ticker}</td>
+                      <td className="fw-bold">{formatTicker(row.ticker)}</td>
                       <td>
                         <div className="d-flex align-items-center gap-2">
                           <Progress
