@@ -101,6 +101,9 @@ def login_view(request):
     user = serializer.validated_data["user"]
 
     token = AuthToken.objects.create(user=user)
+    AuthToken.objects.filter(
+        created__lt=timezone.now() - get_token_ttl()
+    ).delete()
     get_token(request)
 
     response = Response({"user": UserSerializer(user).data})
@@ -463,11 +466,16 @@ def create_asset_view(request):
             .filter(user=request.user, ticker=ticker)
             .first()
         )
-        if position and item["asset_type"] != position.asset_type:
-            return Response(
-                {"detail": "O tipo do ativo não corresponde à posição existente."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        if position:
+            if item["asset_type"] != position.asset_type:
+                return Response(
+                    {"detail": "O tipo do ativo não corresponde à posição existente."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            new_name = (item.get("name") or "").strip()[:120]
+            if new_name and new_name != position.name:
+                position.name = new_name
+                position.save(update_fields=["name"])
         if op_type == AssetOperation.OperationType.SELL:
             if not position or position.quantity < qty:
                 return Response(
@@ -511,8 +519,8 @@ def create_asset_view(request):
 @permission_classes([IsAuthenticated])
 @throttle_classes([MarketRefreshThrottle])
 def market_refresh_view(request):
-    """Explicitly refresh cached quotes and daily stock history for the user's portfolio."""
-    user_assets = PortfolioAsset.objects.filter(user=request.user)
+    """Explicitly refresh cached quotes and daily stock history for active positions."""
+    user_assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0)
     seen = {}
     for asset in user_assets:
         seen.setdefault(asset.ticker, asset.asset_type)

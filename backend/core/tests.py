@@ -477,6 +477,8 @@ class MonteCarloOptimizationTests(APITestCase):
         agg = run_monte_carlo_optimization(["PG", "AAPL", "NVDA"], risk_profile="aggressive")
 
         self.assertEqual(mod["history_truncated_by"], "NVDA")
+        # Pairwise returns preserve full 60-day history of older stocks (PG, AAPL)
+        self.assertEqual(mod["history_start_date"], "2026-01-02")
         self.assertLessEqual(cons["recommended"]["volatility_pct"], mod["recommended"]["volatility_pct"])
         self.assertGreaterEqual(agg["recommended"]["expected_return_pct"], cons["recommended"]["expected_return_pct"])
         self.assertAlmostEqual(

@@ -27,7 +27,7 @@ def _load_close_matrix(tickers):
     df = pd.DataFrame(list(rows))
     df["close_price"] = df["close_price"].astype(float)
     pivot = df.pivot(index="date", columns="ticker", values="close_price")
-    pivot = pivot.dropna(axis=1, how="all")
+    pivot = pivot.dropna(axis=1, how="all").sort_index()
 
     first_valid = pivot.apply(lambda col: col.first_valid_index())
     earliest_overall = first_valid.min()
@@ -39,8 +39,8 @@ def _load_close_matrix(tickers):
         else None
     )
 
-    pivot = pivot.ffill().dropna()
-    return pivot, truncated_by
+    # Forward-fill gaps within each asset's active history without dropping older dates
+    return pivot.ffill(), truncated_by
 
 
 def _simulate_t_student_trajectories(
@@ -116,15 +116,20 @@ def run_monte_carlo_optimization(
     if close_df.empty or close_df.shape[1] < 2 or len(close_df) < 10:
         return None
 
-    returns = close_df.pct_change().dropna()
-    if len(returns) < 5:
+    returns = close_df.pct_change(fill_method=None).dropna(how="all")
+    if len(returns) < 5 or returns.count().min() < 5:
         return None
 
     active_tickers = list(returns.columns)
     n_assets = len(active_tickers)
 
+    # Pairwise mean and covariance preserve full history per asset; project to PSD for Cholesky
     mean_daily = returns.mean().values
-    cov_daily = returns.cov().values
+    raw_cov = returns.cov().fillna(0.0).values
+    eigvals, eigvecs = np.linalg.eigh(raw_cov)
+    eigvals = np.maximum(eigvals, 1e-8)
+    cov_daily = (eigvecs * eigvals) @ eigvecs.T
+
     mean_annual = mean_daily * periods_per_year
     cov_annual = cov_daily * periods_per_year
 
