@@ -10,12 +10,24 @@ import {
   CardHeader,
   Col,
   Container,
+  Form,
+  FormGroup,
+  Input,
+  Label,
+  Modal,
+  ModalBody,
+  ModalHeader,
   Navbar,
   NavbarBrand,
   Row,
   Spinner,
 } from 'reactstrap'
-import { getDashboard } from '../api/auth'
+import {
+  createAsset,
+  getDashboard,
+  getMarketQuote,
+  getMarketSuggestions,
+} from '../api/auth'
 import { TradingViewSingleTicker } from '../components/TradingViewWidget'
 
 const ASSET_TYPE_LABELS = {
@@ -36,6 +48,28 @@ function DashboardPage({ user, onLogout }) {
   const [loggingOut, setLoggingOut] = useState(false)
   const [error, setError] = useState('')
 
+  const [modalOpen, setModalOpen] = useState(false)
+  const [suggestions, setSuggestions] = useState([])
+  const [ticker, setTicker] = useState('')
+  const [assetName, setAssetName] = useState('')
+  const [assetType, setAssetType] = useState('stock')
+  const [quantity, setQuantity] = useState('')
+  const [purchasePrice, setPurchasePrice] = useState('')
+  const [notes, setNotes] = useState('')
+  const [quote, setQuote] = useState(null)
+  const [loadingQuote, setLoadingQuote] = useState(false)
+  const [savingAsset, setSavingAsset] = useState(false)
+  const [modalError, setModalError] = useState('')
+
+  function loadDashboard() {
+    return getDashboard()
+      .then((data) => {
+        setDashboard(data)
+        setError('')
+      })
+      .catch((err) => setError(err.message))
+  }
+
   useEffect(() => {
     let active = true
     getDashboard()
@@ -52,6 +86,72 @@ function DashboardPage({ user, onLogout }) {
       active = false
     }
   }, [])
+
+  function openAddModal() {
+    setModalOpen(true)
+    setModalError('')
+    setQuote(null)
+    if (suggestions.length === 0) {
+      getMarketSuggestions()
+        .then((res) => setSuggestions(res.suggestions || []))
+        .catch(() => {})
+    }
+  }
+
+  function closeAddModal() {
+    setModalOpen(false)
+    setModalError('')
+  }
+
+  async function lookupTicker(rawTicker, defaultType) {
+    const clean = rawTicker.trim().toUpperCase()
+    if (!clean) return
+    setTicker(clean)
+    if (defaultType) setAssetType(defaultType)
+    setModalError('')
+    setLoadingQuote(true)
+    setQuote(null)
+    try {
+      const data = await getMarketQuote(clean)
+      setQuote(data)
+      if (data.name) setAssetName(data.name)
+      if (data.current_price != null) setPurchasePrice(String(data.current_price))
+    } catch (err) {
+      setModalError(err.message)
+    } finally {
+      setLoadingQuote(false)
+    }
+  }
+
+  async function handleCreateAsset(e) {
+    e.preventDefault()
+    if (!ticker.trim() || !quantity || !purchasePrice) return
+    setModalError('')
+    setSavingAsset(true)
+    try {
+      await createAsset({
+        ticker: ticker.trim().toUpperCase(),
+        name: assetName.trim(),
+        asset_type: assetType,
+        quantity,
+        purchase_price: purchasePrice,
+        notes: notes.trim(),
+      })
+      setTicker('')
+      setAssetName('')
+      setAssetType('stock')
+      setQuantity('')
+      setPurchasePrice('')
+      setNotes('')
+      setQuote(null)
+      closeAddModal()
+      await loadDashboard()
+    } catch (err) {
+      setModalError(err.message)
+    } finally {
+      setSavingAsset(false)
+    }
+  }
 
   async function handleLogoutClick() {
     setLoggingOut(true)
@@ -184,11 +284,20 @@ function DashboardPage({ user, onLogout }) {
               </Col>
             </Row>
 
-            <div className="d-flex justify-content-between align-items-center mb-3 mt-2">
-              <h5 className="mb-0">Portfólio de ativos</h5>
-              <span className="fintrack-muted small">
-                Cotações em tempo real via TradingView
-              </span>
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 mt-2">
+              <div>
+                <h5 className="mb-0">Portfólio de ativos</h5>
+                <span className="fintrack-muted small">
+                  Cotações em tempo real via TradingView
+                </span>
+              </div>
+              <Button
+                size="sm"
+                className="fintrack-btn-primary"
+                onClick={openAddModal}
+              >
+                + Adicionar ativo
+              </Button>
             </div>
 
             {assets.length === 0 ? (
@@ -255,6 +364,161 @@ function DashboardPage({ user, onLogout }) {
           </>
         )}
       </Container>
+
+      <Modal
+        isOpen={modalOpen}
+        toggle={closeAddModal}
+        centered
+        size="lg"
+        contentClassName="fintrack-card"
+        data-bs-theme="dark"
+      >
+        <ModalHeader toggle={closeAddModal} className="border-bottom px-4 py-3">
+          Adicionar novo ativo
+        </ModalHeader>
+        <ModalBody className="p-4">
+          {modalError && (
+            <Alert color="danger" className="py-2 small">
+              {modalError}
+            </Alert>
+          )}
+
+          {suggestions.length > 0 && (
+            <div className="mb-3">
+              <div className="fintrack-muted small mb-2">Sugestões rápidas:</div>
+              <div className="d-flex flex-wrap gap-2">
+                {suggestions.map((item) => (
+                  <Button
+                    key={item.ticker}
+                    size="sm"
+                    color={ticker === item.ticker ? 'success' : 'secondary'}
+                    outline={ticker !== item.ticker}
+                    onClick={() => lookupTicker(item.ticker, item.asset_type)}
+                  >
+                    {item.ticker}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <Form onSubmit={handleCreateAsset}>
+            <FormGroup className="mb-3">
+              <Label for="newAssetTicker" className="small fintrack-muted mb-2">
+                Ticker
+              </Label>
+              <div className="d-flex gap-2">
+                <Input
+                  id="newAssetTicker"
+                  className="fintrack-input"
+                  value={ticker}
+                  onChange={(e) => setTicker(e.target.value)}
+                  placeholder="Ex: AAPL, NVDA, BTC-USD, VWCE.DE"
+                  required
+                />
+                <Button
+                  type="button"
+                  className="fintrack-btn-outline px-3"
+                  onClick={() => lookupTicker(ticker)}
+                  disabled={loadingQuote || !ticker.trim()}
+                >
+                  {loadingQuote ? <Spinner size="sm" /> : 'Obter cotação'}
+                </Button>
+              </div>
+              {quote && (
+                <div className="small fintrack-green mt-2">
+                  {quote.name} — Preço atual: {quote.current_price} {quote.currency}
+                </div>
+              )}
+            </FormGroup>
+
+            <Row className="g-3">
+              <Col md="4">
+                <FormGroup className="mb-3">
+                  <Label for="newAssetType" className="small fintrack-muted mb-2">
+                    Tipo
+                  </Label>
+                  <Input
+                    id="newAssetType"
+                    type="select"
+                    className="fintrack-input"
+                    value={assetType}
+                    onChange={(e) => setAssetType(e.target.value)}
+                  >
+                    <option value="stock">Ações</option>
+                    <option value="crypto">Cripto</option>
+                    <option value="other">Outros Ativos</option>
+                  </Input>
+                </FormGroup>
+              </Col>
+              <Col md="4">
+                <FormGroup className="mb-3">
+                  <Label for="newAssetQty" className="small fintrack-muted mb-2">
+                    Quantidade
+                  </Label>
+                  <Input
+                    id="newAssetQty"
+                    type="number"
+                    step="any"
+                    min="0.00000001"
+                    className="fintrack-input"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    required
+                  />
+                </FormGroup>
+              </Col>
+              <Col md="4">
+                <FormGroup className="mb-3">
+                  <Label for="newAssetPrice" className="small fintrack-muted mb-2">
+                    Preço de compra
+                  </Label>
+                  <Input
+                    id="newAssetPrice"
+                    type="number"
+                    step="any"
+                    min="0.00000001"
+                    className="fintrack-input"
+                    value={purchasePrice}
+                    onChange={(e) => setPurchasePrice(e.target.value)}
+                    required
+                  />
+                </FormGroup>
+              </Col>
+            </Row>
+
+            <FormGroup className="mb-4">
+              <Label for="newAssetNotes" className="small fintrack-muted mb-2">
+                Notas (opcional)
+              </Label>
+              <Input
+                id="newAssetNotes"
+                className="fintrack-input"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Ex: Reforço de posição"
+              />
+            </FormGroup>
+
+            <div className="d-flex justify-content-end gap-2">
+              <Button
+                type="button"
+                className="fintrack-btn-outline"
+                onClick={closeAddModal}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                className="fintrack-btn-primary"
+                disabled={savingAsset}
+              >
+                {savingAsset ? <Spinner size="sm" /> : 'Guardar ativo'}
+              </Button>
+            </div>
+          </Form>
+        </ModalBody>
+      </Modal>
     </div>
   )
 }

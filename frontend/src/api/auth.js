@@ -126,6 +126,13 @@ export function getAssetDetail(slug) {
   return request(`/assets/${encodeURIComponent(slug)}/`)
 }
 
+export function createAsset(payload) {
+  return request('/assets/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function logout() {
   return request('/auth/logout/', {
     method: 'POST',
