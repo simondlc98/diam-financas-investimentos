@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework import generics, serializers
 from rest_framework.permissions import IsAuthenticated
 
@@ -19,6 +20,12 @@ class FinancialTransactionSerializer(serializers.ModelSerializer):
     )
     type = serializers.CharField(source="category.type", read_only=True)
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+
+    def validate(self, attrs):
+        date = attrs.get("date", getattr(self.instance, "date", None))
+        if date and date > timezone.localdate():
+            raise serializers.ValidationError({"date": "A data do movimento não pode ser posterior a hoje."})
+        return attrs
 
     class Meta:
         model = FinancialTransaction

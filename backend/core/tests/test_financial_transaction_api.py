@@ -1,8 +1,10 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
 from core.models import FinancialTransaction, TransactionCategory
@@ -87,6 +89,22 @@ class FinancialTransactionAPITests(APITestCase):
         self.assertEqual(anonymous.get(detail_url).status_code, 401)
         self.assertEqual(anonymous.put(detail_url, self.payload, format="json").status_code, 401)
         self.assertEqual(anonymous.patch(detail_url, self.payload, format="json").status_code, 401)
+
+    def test_date_limit_and_repair_of_existing_future_date(self):
+        today = timezone.localdate()
+        tomorrow = today + timedelta(days=1)
+        self.payload["date"] = tomorrow.isoformat()
+        response = self.client.post(self.list_url, self.payload, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("date", response.data)
+
+        self.payload["date"] = today.isoformat()
+        pk = self.create_transaction()["id"]
+        url = reverse("transaction-detail", args=[pk])
+        self.assertEqual(self.client.patch(url, {"date": tomorrow.isoformat()}, format="json").status_code, 400)
+        FinancialTransaction.objects.filter(pk=pk).update(date=tomorrow)
+        self.assertEqual(self.client.patch(url, {"amount": "5.00"}, format="json").status_code, 400)
+        self.assertEqual(self.client.patch(url, {"date": today.isoformat()}, format="json").status_code, 200)
 
     def test_validation(self):
         data = self.create_transaction()
