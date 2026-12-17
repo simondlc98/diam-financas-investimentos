@@ -71,6 +71,29 @@ describe('Gestão de movimentos', () => {
     expect(screen.getByText('Março').closest('tr')).toHaveTextContent('Despesa')
   })
 
+  it('keeps future dates out of history and allows correcting them to today', async () => {
+    vi.spyOn(api, 'getTransactionCategories').mockResolvedValue(categories)
+    vi.spyOn(api, 'getTransactions').mockResolvedValue([{ ...initialTransaction, date: '2099-12-19' }])
+    const update = vi.spyOn(api, 'updateTransaction').mockResolvedValue(initialTransaction)
+    render(
+      <MemoryRouter>
+        <TransactionsPage user={{ id: 1, username: 'sofia' }} watchlistSymbols={[]} onLogout={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Corrigir data' }))
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const date = screen.getByLabelText('Data')
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' })
+    expect(date).toHaveAttribute('max', today)
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar movimento' }))
+    expect(screen.getByText('A data do movimento não pode ser posterior a hoje.')).toBeInTheDocument()
+    expect(update).not.toHaveBeenCalled()
+    fireEvent.change(date, { target: { value: today } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar movimento' }))
+    expect(await screen.findByRole('table')).toHaveTextContent('Almoço')
+    expect(update).toHaveBeenCalledWith(5, expect.objectContaining({ date: today }))
+  })
+
   it('redirects an unauthenticated visitor without requesting private movements', async () => {
     window.history.replaceState({}, '', '/movimentos')
     vi.spyOn(api, 'getMe').mockRejectedValue(new Error('Sessão inválida'))

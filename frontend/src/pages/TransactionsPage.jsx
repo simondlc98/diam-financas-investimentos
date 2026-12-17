@@ -9,6 +9,7 @@ import {
 } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 
+const lisbonDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' })
 const TYPE_LABELS = { income: 'Receita', expense: 'Despesa' }
 const EMPTY_FORM = { type: 'expense', category: '', date: '', amount: '', description: '' }
 
@@ -93,6 +94,10 @@ function TransactionsPage(navbarProps) {
       setFormError('Seleciona a data do movimento.')
       return
     }
+    if (form.date > lisbonDate.format(new Date())) {
+      setFormError('A data do movimento não pode ser posterior a hoje.')
+      return
+    }
     if (form.description.length > 255) {
       setFormError('A descrição deve ter no máximo 255 caracteres.')
       return
@@ -124,7 +129,9 @@ function TransactionsPage(navbarProps) {
 
   const categoryById = new Map(categories.map((category) => [category.id, category]))
   const filteredCategories = categories.filter((category) => category.type === form.type)
-  const sortedTransactions = [...transactions].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+  const today = lisbonDate.format(new Date())
+  const futureTransactions = transactions.filter((item) => item.date > today)
+  const sortedTransactions = transactions.filter((item) => item.date <= today).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
 
   return (
     <div className="min-vh-100">
@@ -164,7 +171,7 @@ function TransactionsPage(navbarProps) {
                       </FormGroup>
                       <FormGroup>
                         <Label for="transaction-date">Data</Label>
-                        <Input id="transaction-date" name="date" type="date" className="fintrack-input" value={form.date} onChange={changeField} required />
+                        <Input id="transaction-date" name="date" type="date" max={today} className="fintrack-input" value={form.date} onChange={changeField} required />
                       </FormGroup>
                       <FormGroup>
                         <Label for="transaction-amount">Valor</Label>
@@ -184,6 +191,21 @@ function TransactionsPage(navbarProps) {
               </Card>
             </Col>
             <Col xs="12" lg="8">
+              {futureTransactions.length > 0 && (
+                <Alert color="warning">
+                  <strong>Movimentos com data futura</strong>
+                  <p>Corrige a data para incluir estes movimentos no histórico.</p>
+                  {futureTransactions.map((item) => (
+                    <div key={item.id} className="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-1">
+                      <span>{formatDate(item.date)} · {item.description || categoryById.get(item.category)?.name} · {formatNumber(item.amount)} €</span>
+                      <Button size="sm" color="dark" disabled={saving || !categoryById.has(item.category)}
+                        onClick={() => beginEdit(item, categoryById.get(item.category))}>
+                        Corrigir data
+                      </Button>
+                    </div>
+                  ))}
+                </Alert>
+              )}
               <Card className="fintrack-card">
                 <CardBody className="p-4">
                   <h2 className="h5 mb-4">Histórico de movimentos</h2>
