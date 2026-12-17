@@ -14,6 +14,17 @@ const TYPE_LABELS = { income: 'Receita', expense: 'Despesa' }
 const EMPTY_FORM = { type: 'expense', category: '', date: '', amount: '', description: '' }
 
 function TransactionsPage(navbarProps) {
+  const [today, setToday] = useState(() => lisbonDate.format(new Date()))
+  useEffect(() => {
+    const refresh = () => setToday(lisbonDate.format(new Date()))
+    const timer = window.setInterval(refresh, 60000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
   const [categories, setCategories] = useState([])
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -129,7 +140,7 @@ function TransactionsPage(navbarProps) {
 
   const categoryById = new Map(categories.map((category) => [category.id, category]))
   const filteredCategories = categories.filter((category) => category.type === form.type)
-  const today = lisbonDate.format(new Date())
+
   const futureTransactions = transactions.filter((item) => item.date > today)
   const sortedTransactions = transactions.filter((item) => item.date <= today).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
 
