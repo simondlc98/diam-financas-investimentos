@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage'
 
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 const AssetDetailPage = lazy(() => import('./pages/AssetDetailPage'))
+const TransactionsPage = lazy(() => import('./pages/TransactionsPage'))
 
 function ProtectedRoute({ user, requireOnboardingCompleted, children }) {
   if (!user) {
@@ -128,6 +129,21 @@ function App() {
             element={
               <ProtectedRoute user={user} requireOnboardingCompleted>
                 <AssetDetailPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/movimentos"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <TransactionsPage
+                  key={user?.id}
                   user={user}
                   onLogout={handleLogout}
                   onUserUpdated={setUser}

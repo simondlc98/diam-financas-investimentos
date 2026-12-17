@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import {
   Alert,
   Badge,
@@ -86,6 +86,15 @@ function AppNavbar({
           <NavbarBrand tag={Link} to="/dashboard" className="fintrack-logo mb-0">
             Fin<span>Track</span>
           </NavbarBrand>
+
+          <nav aria-label="Navegação principal" className="d-flex align-items-center gap-3 flex-wrap">
+            <NavLink to="/dashboard" className={({ isActive }) => isActive ? 'fintrack-green' : 'fintrack-muted'}>
+              Portfólio
+            </NavLink>
+            <NavLink to="/movimentos" className={({ isActive }) => isActive ? 'fintrack-green' : 'fintrack-muted'}>
+              Movimentos
+            </NavLink>
+          </nav>
 
           <UncontrolledDropdown>
             <DropdownToggle

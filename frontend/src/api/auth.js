@@ -255,3 +255,25 @@ export function logout() {
     method: 'POST',
   })
 }
+
+export function getTransactionCategories() {
+  return request('/transaction-categories/')
+}
+
+export function getTransactions() {
+  return request('/transactions/')
+}
+
+export function createTransaction(payload) {
+  return request('/transactions/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateTransaction(id, payload) {
+  return request(`/transactions/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
