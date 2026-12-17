@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .transactions import FinancialTransactionDetail, FinancialTransactionList, TransactionCategoryList
+
 from .views import (
     asset_detail_view,
     complete_onboarding_view,
@@ -19,6 +21,9 @@ from .views import (
 )
 
 urlpatterns = [
+    path("transaction-categories/", TransactionCategoryList.as_view(), name="transaction-category-list"),
+    path("transactions/", FinancialTransactionList.as_view(), name="transaction-list"),
+    path("transactions/<int:pk>/", FinancialTransactionDetail.as_view(), name="transaction-detail"),
     path("health/", health, name="health"),
     path("auth/register/", register_view, name="auth-register"),
     path("auth/login/", login_view, name="auth-login"),
