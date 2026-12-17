@@ -67,7 +67,7 @@ describe('Frontend auth, operation and onboarding flows', () => {
       await screen.findByText('Preenche o código do ativo, a quantidade e o preço unitário.'),
     ).toBeInTheDocument()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'AAPL' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'AAPL (Apple Inc.)' }))
     await waitFor(() => {
       expect(screen.getByLabelText('Preço unitário')).toHaveValue(200)
     })

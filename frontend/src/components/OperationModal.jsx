@@ -136,7 +136,7 @@ function OperationModal({ isOpen, onClose, onSaved }) {
                   outline={ticker !== item.ticker}
                   onClick={() => lookupTicker(item.ticker, item.asset_type)}
                 >
-                  {formatTicker(item.ticker)}
+                  {formatTicker(item.ticker)}{item.name && ` (${item.name})`}
                 </Button>
               ))}
             </div>
