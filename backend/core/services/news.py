@@ -65,7 +65,7 @@ def _normalize_article(article):
 
 
 def fetch_market_news():
-    """Search for broad financial market news, independently of any portfolio."""
+    # pesquisa notícias gerais do mercado financeiro, independentemente de qualquer carteira
     try:
         search = yf.Search("stock market", max_results=0, news_count=20, timeout=10)
         articles = search.news

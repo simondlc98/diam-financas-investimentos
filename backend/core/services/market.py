@@ -83,7 +83,7 @@ def _to_decimal(value, default="0.0000"):
 
 
 def is_quote_fresh(quote_data):
-    """Return True if quote_data has a fetched_at timestamp within QUOTE_TTL."""
+    # indica se a cotação ainda é recente
     if not quote_data or not quote_data.get("fetched_at"):
         return False
     dt = parse_datetime(str(quote_data["fetched_at"]))
@@ -95,7 +95,7 @@ def is_quote_fresh(quote_data):
 
 
 def fetch_yfinance_quote_data(raw_ticker, existing_cached=None, include_fundamentals=True):
-    """Fetch quote data from yfinance without any database reads or writes."""
+    # obtém a cotação do yfinance sem efetuar leituras ou escritas na base de dados
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return None
@@ -157,7 +157,7 @@ def fetch_yfinance_quote_data(raw_ticker, existing_cached=None, include_fundamen
 
 
 def save_quote_cache(symbol, data):
-    """Persist fetched quote data to MarketQuoteCache on the caller thread."""
+    # persiste os dados de cotação obtidos em MarketQuoteCache na thread que efetuou a chamada
     MarketQuoteCache.objects.update_or_create(
         ticker=symbol,
         defaults={"data": data},
@@ -165,10 +165,8 @@ def save_quote_cache(symbol, data):
 
 
 def fetch_ticker_info(raw_ticker, force=False, include_fundamentals=True):
-    """Fetch market quote via yfinance, honoring QUOTE_TTL unless force=True.
-
-    When include_fundamentals=False, uses lightweight fast_info instead of ticker.info.
-    """
+    # obtém a cotação do mercado via yfinance, respeitando QUOTE_TTL exceto com force=True
+    # quando include_fundamentals=False, usa fast_info leve em vez de ticker.info
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return None
@@ -189,7 +187,7 @@ def fetch_ticker_info(raw_ticker, force=False, include_fundamentals=True):
 
 
 def get_cached_quote(raw_ticker):
-    """Read a ticker quote strictly from local DB cache without external calls."""
+    # lê a cotação de um ticker exclusivamente da cache local, sem chamadas externas
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return None
@@ -200,7 +198,7 @@ def get_cached_quote(raw_ticker):
 
 
 def fetch_yfinance_history_rows(raw_ticker, latest_date=None, today=None):
-    """Fetch daily EOD bars from yfinance as unsaved StockDailyHistory objects (no DB access)."""
+    # obtém barras diárias de fecho do yfinance como objetos StockDailyHistory não guardados (sem acesso à base de dados)
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return None
@@ -243,7 +241,7 @@ def fetch_yfinance_history_rows(raw_ticker, latest_date=None, today=None):
 
 
 def save_stock_history_rows(symbol, records, today=None):
-    """Bulk-upsert StockDailyHistory rows and update StockSyncMetadata on the caller thread."""
+    # insere ou atualiza em lote os registos StockDailyHistory e atualiza StockSyncMetadata na thread chamadora
     if not records:
         return False
     today = today or timezone.localdate()
@@ -268,7 +266,7 @@ def save_stock_history_rows(symbol, records, today=None):
 
 
 def sync_stock_history(raw_ticker, force=False):
-    """Bulk-upsert daily EOD bars for a stock ticker, filling any gaps since last bar."""
+    # insere ou atualiza em lote as barras diárias de fecho de um ticker, preenchendo lacunas desde a última barra
     symbol = (raw_ticker or "").strip().upper()
     if not symbol:
         return False
@@ -289,7 +287,7 @@ def sync_stock_history(raw_ticker, force=False):
 
 
 def sync_all_stocks_history(force=False):
-    """Sync daily EOD history once per unique active stock ticker across all portfolios."""
+    # sincroniza o histórico diário de fecho uma vez por ticker ativo único em todas as carteiras
     tickers = (
         PortfolioAsset.objects.filter(
             asset_type=PortfolioAsset.AssetType.STOCK,

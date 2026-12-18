@@ -7,5 +7,4 @@ from rest_framework.response import Response
 @authentication_classes([])
 @permission_classes([AllowAny])
 def health(request):
-    """Health-check endpoint to verify the REST API is accepting requests."""
     return Response({"status": "ok"})

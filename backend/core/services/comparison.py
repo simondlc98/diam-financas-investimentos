@@ -23,7 +23,7 @@ def _metric(value):
 
 
 def fetch_stock_fundamentals(symbol):
-    """Return stock fundamentals, preserving zero and missing values independently."""
+    # devolve os fundamentos da ação, preservando separadamente zeros e valores em falta
     try:
         info = yf.Ticker(symbol).info
     except YFTickerMissingError:
@@ -49,7 +49,7 @@ def fetch_stock_fundamentals(symbol):
 
 
 def compare_history(tickers):
-    """Compare both stocks over the same dates using the optimizer's EOD series."""
+    # compara ambas as ações nas mesmas datas usando as séries de fecho de mercado do otimizador
     for ticker in tickers:
         sync_stock_history(ticker)
     prices, _ = load_close_matrix(tickers, common_end=True)

@@ -26,7 +26,7 @@ YFINANCE_TO_TV_EXCHANGE = {
 
 
 def to_tradingview_symbol(raw_ticker, asset_type=None, exchange=None):
-    """Map a Yahoo Finance ticker to a TradingView widget symbol (Coinbase for crypto)."""
+    # converte um ticker do Yahoo Finance para o símbolo do widget TradingView (Coinbase para criptomoedas)
     symbol = (raw_ticker or "").strip().upper()
     is_crypto = asset_type == "crypto" or symbol.endswith(("-USD", "-EUR", "-GBP"))
     if is_crypto:
@@ -52,7 +52,7 @@ def to_tradingview_symbol(raw_ticker, asset_type=None, exchange=None):
 
 
 class AuthToken(models.Model):
-    """Multi-device expiring session token stored in HttpOnly cookies."""
+    # token de sessão expirável para vários dispositivos, armazenado em cookies HttpOnly
 
     key = models.CharField(max_length=40, primary_key=True)
     user = models.ForeignKey(
@@ -144,11 +144,17 @@ class PortfolioAsset(models.Model):
 
     @property
     def invested_value(self):
-        operations = list(self.operations.order_by("executed_at", "id"))
+        operations = self._chronological_operations()
         if not operations:
             return self.quantity * self.purchase_price
         _, cost_basis = self._operation_totals(operations)
         return cost_basis
+
+    def _chronological_operations(self):
+        prefetched = getattr(self, "_prefetched_objects_cache", {}).get("operations")
+        if prefetched is not None:
+            return sorted(prefetched, key=lambda op: (op.executed_at, op.id))
+        return list(self.operations.order_by("executed_at", "id"))
 
     def _operation_totals(self, operations):
         qty = Decimal("0")
@@ -168,7 +174,7 @@ class PortfolioAsset(models.Model):
         return qty, cost_basis
 
     def recalculate_from_operations(self):
-        """Recompute quantity and weighted average buy price chronologically."""
+        # recalcula a quantidade e o preço médio ponderado de compra por ordem cronológica
         qty, cost_basis = self._operation_totals(self.operations.order_by("executed_at", "id"))
         self.quantity = qty
         self.purchase_price = (cost_basis / qty) if qty > 0 else Decimal("0")

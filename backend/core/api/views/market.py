@@ -31,7 +31,7 @@ class MarketRefreshThrottle(UserRateThrottle):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def market_suggestions_view(request):
-    """Offer the user's active stocks alongside the curated suggestions."""
+    # apresenta as ações ativas do user juntamente com as sugestões selecionadas.
     own = PortfolioAsset.objects.filter(
         user=request.user, asset_type=PortfolioAsset.AssetType.STOCK, quantity__gt=0,
     ).exclude(ticker="").order_by("ticker").values("ticker", "name")
@@ -42,7 +42,7 @@ def market_suggestions_view(request):
 @permission_classes([IsAuthenticated])
 @throttle_classes([MarketQuoteThrottle])
 def market_quote_view(request):
-    """Fetch live quote and fundamentals for a validated ticker via yfinance."""
+    # obtém cotação em tempo real e fundamentos de um ticker válido através do yfinance.
     ticker = request.query_params.get("ticker", "").strip().upper()
     if not ticker:
         return Response(
@@ -67,7 +67,7 @@ def market_quote_view(request):
 @permission_classes([IsAuthenticated])
 @throttle_classes([MarketRefreshThrottle])
 def market_refresh_view(request):
-    """Refresh cached quotes and stock history: parallel yfinance network I/O, main-thread DB writes."""
+    # atualiza cotação em cache e histórico de ações: rede yfinance em paralelo e escrita na base de dados na thread principal.
     user_assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0).exclude(ticker="")
     seen = {}
     for asset in user_assets:

@@ -35,7 +35,7 @@ class OptimizeThrottle(UserRateThrottle):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def complete_onboarding_view(request):
-    """Save risk profile and initial portfolio assets once per user."""
+    # guarda o perfil de risco e os ativos iniciais da carteira uma vez por utilizador
     profile = get_or_create_profile(request.user)
     if profile.onboarding_completed:
         return Response(
@@ -109,7 +109,7 @@ def get_risk_labels():
 
 
 def _resolve_cached_price(asset, cached_quote_map, avg_price):
-    """Resolve price from local cache/snapshot and flag staleness against QUOTE_TTL."""
+    # resolve o preço pela cache/localização do instantâneo e indica quando está desatualizado face ao QUOTE_TTL
     if asset.is_manual:
         return avg_price, None, False, None
     quote = cached_quote_map.get(asset.ticker) or (asset.market_snapshot or {})
@@ -126,7 +126,7 @@ def _resolve_cached_price(asset, cached_quote_map, avg_price):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_view(request):
-    """Return portfolio summary and persisted positions from local DB cache."""
+    # devolve o resumo da carteira e as posições persistidas a partir da cache da base de dados
     profile = get_or_create_profile(request.user)
     user_assets = list(
         PortfolioAsset.objects.filter(user=request.user, quantity__gt=0)
@@ -222,7 +222,7 @@ def dashboard_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def asset_detail_view(request, slug):
-    """Return persisted position and operation history (buys/sells) from local DB."""
+    # devolve a posição persistida e o histórico de operações (compras/vendas) da base de dados
     asset = PortfolioAsset.objects.filter(user=request.user, slug=slug).first()
     if not asset:
         return Response(
@@ -336,7 +336,7 @@ def asset_detail_view(request, slug):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_asset_view(request):
-    """Record a buy or sell operation and update the persisted PortfolioAsset position."""
+    # regista uma operação de compra ou venda e atualiza a posição persistida do PortfolioAsset
     serializer = OnboardingAssetInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     item = serializer.validated_data
@@ -415,7 +415,7 @@ def create_asset_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def portfolio_symbols_view(request):
-    """Lightweight endpoint returning only TradingView symbols for the header ticker tape."""
+    # endpoint leve que devolve apenas símbolos TradingView para a faixa de tickers do cabeçalho
     assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0).exclude(ticker="").only(
         "ticker", "tradingview_symbol"
     )
@@ -429,7 +429,7 @@ def portfolio_symbols_view(request):
 @api_view(["PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])
 def operation_detail_view(request, op_id):
-    """Edit or delete an AssetOperation and recalculate its parent position chronologically."""
+    # edita ou elimina um asset e recalcula cronologicamente a respetiva posição associada
     with transaction.atomic():
         op = (
             AssetOperation.objects.select_for_update()
@@ -478,7 +478,7 @@ def operation_detail_view(request, op_id):
 @permission_classes([IsAuthenticated])
 @throttle_classes([OptimizeThrottle])
 def portfolio_optimize_view(request):
-    """Run Monte Carlo portfolio optimization aligned with the user's risk profile."""
+    # executa a otimização de carteira por Monte Carlo alinhada com o perfil de risco do utilizador
     profile = get_or_create_profile(request.user)
     requested_risk = request.query_params.get("risk_profile")
     valid_risks = {choice[0] for choice in UserProfile.RiskProfile.choices}

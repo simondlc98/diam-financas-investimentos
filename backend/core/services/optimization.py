@@ -6,13 +6,12 @@ import pandas as pd
 from django.core.cache import cache
 from django.utils import timezone
 
-from .market import get_cached_quote, sync_stock_history
-from ..models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
+from ..models import MarketQuoteCache, PortfolioAsset, StockDailyHistory, StockSyncMetadata
 from .optimization_cache import get_user_mc_cache_version
 
 HISTORY_STALE_DAYS = 3
 TRADING_DAYS = 252
-OPTIMIZE_CACHE_TTL = 60 * 60 * 4  # 4 hours
+OPTIMIZE_CACHE_TTL = 60 * 60 * 4  # duração de 4 horas
 
 RISK_LABELS = {
     "conservative": "Perfil Conservador (Menor Risco)",
@@ -22,7 +21,7 @@ RISK_LABELS = {
 
 
 def load_close_matrix(tickers, *, common_end=False):
-    """Build a DataFrame of daily EOD close prices and report truncation metadata."""
+    # constrói uma tabela com preços de fecho diário e devolve metadados
     rows = (
         StockDailyHistory.objects.filter(ticker__in=tickers)
         .order_by("date")
@@ -37,7 +36,6 @@ def load_close_matrix(tickers, *, common_end=False):
     pivot = pivot.dropna(axis=1, how="all").sort_index()
 
     if common_end and not pivot.empty:
-        # Never extend a comparison past either instrument's last real close.
         pivot = pivot.loc[:pivot.apply(lambda col: col.last_valid_index()).min()]
         return pivot.ffill(), None
 
@@ -51,7 +49,7 @@ def load_close_matrix(tickers, *, common_end=False):
         else None
     )
 
-    # Forward-fill gaps within each asset's active history without dropping older dates
+    # preenche lacunas no histórico ativo de cada ativo sem remover datas anteriores
     return pivot.ffill(), truncated_by
 
 
@@ -69,12 +67,8 @@ def _simulate_t_student_trajectories(
     df_student=5,
     seed=42,
 ):
-    """Run Monte Carlo 1-year trajectory simulation with Cholesky + Student-t shocks.
-
-    Uses df_student=5 (standard empirical choice for daily equity returns to capture
-    fat tails while preserving finite variance, df > 2) and portfolio-level geometric
-    log-return compounding (mu_p - 0.5 * var_p) so simulated values stay positive.
-    """
+    # executa uma simulação Monte Carlo de trajetórias para 1 ano com choques de Cholesky e t de Student
+    # usa df_student=5 para capturar caudas pesadas nas rentabilidades diárias e composição geométrica ao nível da carteira
     n_assets = len(weights)
     cov_reg = cov_daily + np.eye(n_assets) * 1e-8
     chol = np.linalg.cholesky(cov_reg)
@@ -84,7 +78,7 @@ def _simulate_t_student_trajectories(
     if df_student > 2:
         shocks = shocks / np.sqrt(df_student / (df_student - 2))
 
-    # Portfolio-level correlated shocks and portfolio-level Itô drift correction
+    # choques correlacionados ao nível da carteira e correção de deriva de Itô ao nível da carteira
     correlated_shocks = shocks @ chol.T
     port_shocks = np.tensordot(correlated_shocks, weights, axes=([2], [0]))
     port_mean_daily = float(np.dot(weights, mean_daily))
@@ -116,17 +110,10 @@ def run_monte_carlo_optimization(
     num_portfolios=3000,
     periods_per_year=TRADING_DAYS,
     risk_free_rate=0.0,
-    sync_missing=False,
 ):
-    """Run uniform Dirichlet Monte Carlo sampling and pick weights aligned with risk_profile.
-
-    Note: uses historical in-sample mean/covariance and a fixed seed (42) for
-    deterministic, reproducible results; results are illustrative, not financial advice.
-    """
+    # executa amostragem uniforme de Dirichlet por Monte Carlo e escolhe pesos alinhados com risk_profile
+    # usa média/covariância histórica dentro da amostra e uma seed fixa (42); os resultados são ilustrativos, não aconselhamento financeiro
     clean_tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))
-    if sync_missing:
-        for ticker in clean_tickers:
-            sync_stock_history(ticker)
 
     close_df, truncated_by = load_close_matrix(clean_tickers)
     if close_df.empty or close_df.shape[1] < 2 or len(close_df) < 10:
@@ -139,7 +126,7 @@ def run_monte_carlo_optimization(
     active_tickers = list(returns.columns)
     n_assets = len(active_tickers)
 
-    # Pairwise mean and covariance preserve full history per asset; project to PSD for Cholesky
+    # média e covariância por pares preservam todo o histórico de cada ativo; projeta para PSD antes do Cholesky
     mean_daily = returns.mean().values
     raw_cov = returns.cov().fillna(0.0).values
     eigvals, eigvecs = np.linalg.eigh(raw_cov)
@@ -150,7 +137,7 @@ def run_monte_carlo_optimization(
     cov_annual = cov_daily * periods_per_year
 
     rng = np.random.default_rng(42)
-    # Dirichlet(1, ..., 1) samples uniformly over the probability simplex
+    # dirichlet(1, ..., 1) amostra uniformemente sobre o simplex de probabilidade
     weights_matrix = rng.dirichlet(np.ones(n_assets), size=num_portfolios)
 
     port_returns = weights_matrix @ mean_annual
@@ -248,7 +235,7 @@ def run_monte_carlo_optimization(
 
 
 def optimize_for_user(user, risk_profile):
-    """Optimize the user's active stock portfolio (quantity > 0) with result caching."""
+    # otimiza a carteira ativa de ações do utilizador (quantidade > 0), com cache dos resultados
     stock_assets = list(
         PortfolioAsset.objects.filter(
             user=user,
@@ -259,8 +246,15 @@ def optimize_for_user(user, risk_profile):
 
     current_values = {}
     total_stock_value = 0.0
+    cached_quotes = {
+        row.ticker: row.data
+        for row in MarketQuoteCache.objects.filter(
+            ticker__in=[asset.ticker for asset in stock_assets]
+        )
+        if row.data
+    }
     for asset in stock_assets:
-        cached = get_cached_quote(asset.ticker) or (asset.market_snapshot or {})
+        cached = cached_quotes.get(asset.ticker) or (asset.market_snapshot or {})
         unit_price = cached.get("current_price")
         if unit_price is None:
             unit_price = float(asset.purchase_price)

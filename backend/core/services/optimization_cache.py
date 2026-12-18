@@ -1,6 +1,5 @@
 from django.core.cache import cache
 
-
 def get_user_mc_cache_version(user_id):
     key = f"mc_opt_ver:{user_id}"
     cache.add(key, 1, timeout=None)

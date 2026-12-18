@@ -1,11 +1,6 @@
-"""
-ASGI config for config project.
-
-It exposes the ASGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/6.1/howto/deployment/asgi/
-"""
+# configuração ASGI do projeto config.
+# expõe o objeto executável ASGI como a variável de módulo "application".
+# para mais informações: https://docs.djangoproject.com/en/6.1/howto/deployment/asgi/
 
 import os
 

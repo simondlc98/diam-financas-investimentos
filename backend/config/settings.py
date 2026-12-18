@@ -1,12 +1,6 @@
-"""
-Django settings for config project (Django 5.2).
-
-For more information on this file, see
-https://docs.djangoproject.com/en/5.2/topics/settings/
-
-For the full list of settings and their values, see
-https://docs.djangoproject.com/en/5.2/ref/settings/
-"""
+# configurações Django do projeto config (Django 5.2).
+# para mais informações: https://docs.djangoproject.com/en/5.2/topics/settings/
+# para a lista completa de definições: https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import os
 from pathlib import Path
@@ -14,16 +8,16 @@ from pathlib import Path
 from django.core.management.utils import get_random_secret_key
 from dotenv import load_dotenv
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+# constrói caminhos dentro do projeto como: BASE_DIR / "subdir".
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Keep process-level environment variables authoritative; root .env takes priority over backend/.env.
+# mantém as variáveis de ambiente do processo como prioridade; o .env raiz prevalece sobre backend/.env.
 load_dotenv(BASE_DIR.parent / ".env")
 load_dotenv(BASE_DIR / ".env")
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+# configurações rápidas de desenvolvimento - inadequadas para produção
+# consulte https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or get_random_secret_key()
 
@@ -36,7 +30,7 @@ ALLOWED_HOSTS = [
 ]
 
 
-# Application definition
+# definição das aplicações
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -120,7 +114,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
-# Database
+# base de dados
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES = {
@@ -131,7 +125,7 @@ DATABASES = {
 }
 
 
-# Password validation
+# validação de palavras-passe
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -150,7 +144,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Internationalization
+# internacionalização
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
 LANGUAGE_CODE = "en-us"
@@ -162,7 +156,7 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
+# ficheiros estáticos (CSS, JavaScript e imagens)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
@@ -170,7 +164,7 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-# Email
+# email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

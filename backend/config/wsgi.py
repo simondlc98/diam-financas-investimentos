@@ -1,11 +1,6 @@
-"""
-WSGI config for config project.
-
-It exposes the WSGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/6.1/howto/deployment/wsgi/
-"""
+# configuração WSGI do projeto config.
+# expõe o objeto executável WSGI como a variável de módulo "application".
+# para mais informações: https://docs.djangoproject.com/en/6.1/howto/deployment/wsgi/
 
 import os
 

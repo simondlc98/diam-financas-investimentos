@@ -31,7 +31,7 @@ def _enforce_csrf(request):
 
 
 class ExpiringTokenAuthentication(BaseAuthentication):
-    """Multi-device expiring token auth supporting Authorization header and HttpOnly cookie (with CSRF)."""
+    # autenticação por token expirável, multi-dispositivo, via cabeçalho Authorization e cookie HttpOnly (com CSRF).
 
     keyword = "Token"
 

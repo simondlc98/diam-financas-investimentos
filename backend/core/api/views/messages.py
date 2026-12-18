@@ -9,6 +9,7 @@ from ..serializers.messages import ForumMessageSerializer
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def forum_messages(request):
+    # mensagens
     if request.method == "GET":
         messages = UserMessages.objects.filter(message_type="forum")
         serializer = ForumMessageSerializer(messages, many=True)
