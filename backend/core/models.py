@@ -97,6 +97,9 @@ class UserProfile(models.Model):
 class PortfolioAsset(models.Model):
     class AssetType(models.TextChoices):
         STOCK = "stock", "Ações"
+        REAL_ESTATE = "real_estate", "Imobiliário"
+        COMMODITY = "commodity", "Commodities"
+        SAVINGS = "savings", "Poupanças"
         CRYPTO = "crypto", "Cripto"
         OTHER = "other", "Outros Ativos"
 
@@ -105,7 +108,7 @@ class PortfolioAsset(models.Model):
         on_delete=models.CASCADE,
         related_name="assets",
     )
-    ticker = models.CharField(max_length=20)
+    ticker = models.CharField(max_length=20, blank=True, default="")
     slug = models.SlugField(max_length=50, blank=True)
     tradingview_symbol = models.CharField(max_length=40, blank=True, default="")
     name = models.CharField(max_length=120)
@@ -120,14 +123,37 @@ class PortfolioAsset(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("user", "ticker")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "ticker"],
+                condition=~models.Q(ticker=""),
+                name="unique_portfolio_user_ticker",
+            ),
+        ]
         ordering = ["-created_at", "-id"]
 
-    def recalculate_from_operations(self):
-        """Recompute quantity and weighted average buy price chronologically."""
+    @property
+    def is_manual(self):
+        return not self.ticker
+
+    @property
+    def purchase_date(self):
+        return self.operations.filter(
+            operation_type=AssetOperation.OperationType.BUY
+        ).order_by("executed_at").values_list("executed_at", flat=True).first()
+
+    @property
+    def invested_value(self):
+        operations = list(self.operations.order_by("executed_at", "id"))
+        if not operations:
+            return self.quantity * self.purchase_price
+        _, cost_basis = self._operation_totals(operations)
+        return cost_basis
+
+    def _operation_totals(self, operations):
         qty = Decimal("0")
         cost_basis = Decimal("0")
-        for op in self.operations.order_by("executed_at", "id"):
+        for op in operations:
             if op.operation_type == AssetOperation.OperationType.BUY:
                 cost_basis += op.quantity * op.unit_price
                 qty += op.quantity
@@ -139,6 +165,11 @@ class PortfolioAsset(models.Model):
                 avg = (cost_basis / qty) if qty > 0 else Decimal("0")
                 cost_basis -= op.quantity * avg
                 qty -= op.quantity
+        return qty, cost_basis
+
+    def recalculate_from_operations(self):
+        """Recompute quantity and weighted average buy price chronologically."""
+        qty, cost_basis = self._operation_totals(self.operations.order_by("executed_at", "id"))
         self.quantity = qty
         self.purchase_price = (cost_basis / qty) if qty > 0 else Decimal("0")
         self.save(update_fields=["quantity", "purchase_price"])
@@ -146,7 +177,7 @@ class PortfolioAsset(models.Model):
     def save(self, *args, **kwargs):
         self.ticker = (self.ticker or "").strip().upper()
         if not self.slug:
-            base = slugify(self.ticker) or "ativo"
+            base = (slugify(self.ticker or self.name) or "ativo")[:40]
             candidate = base
             counter = 2
             while (
@@ -157,7 +188,7 @@ class PortfolioAsset(models.Model):
                 candidate = f"{base}-{counter}"
                 counter += 1
             self.slug = candidate
-        if not self.tradingview_symbol:
+        if self.ticker and not self.tradingview_symbol:
             exchange = (self.market_snapshot or {}).get("exchange")
             self.tradingview_symbol = to_tradingview_symbol(
                 self.ticker, self.asset_type, exchange=exchange
@@ -165,7 +196,7 @@ class PortfolioAsset(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.user.username} - {self.ticker} ({self.quantity})"
+        return f"{self.user.username} - {self.ticker or self.name} ({self.quantity})"
 
 
 class AssetOperation(models.Model):
@@ -232,3 +263,44 @@ class StockDailyHistory(models.Model):
 
     def __str__(self):
         return f"{self.ticker} {self.date}: {self.close_price}"
+
+
+class TransactionCategory(models.Model):
+    class Kind(models.TextChoices):
+        INCOME = "income", "Receita"
+        EXPENSE = "expense", "Despesa"
+
+    name = models.CharField(max_length=60)
+    kind = models.CharField(max_length=7, choices=Kind.choices)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "name"], name="unique_category_kind_name")
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class FinancialTransaction(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    category = models.ForeignKey(TransactionCategory, on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    description = models.CharField(max_length=180, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        indexes = [models.Index(fields=["user", "date"])]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="positive_transaction_amount")
+        ]
+
+
+class StockComparisonLog(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="stock_comparisons")
+    ticker_a = models.CharField(max_length=20)
+    ticker_b = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)

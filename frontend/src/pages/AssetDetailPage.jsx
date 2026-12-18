@@ -28,6 +28,7 @@ import {
   updateOperation,
 } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
+import OperationModal from '../components/OperationModal'
 import {
   TradingViewAdvancedChart,
   TradingViewCompanyProfile,
@@ -105,6 +106,7 @@ function AssetDetailPage({
   const { slug } = useParams()
   const navigate = useNavigate()
   const [asset, setAsset] = useState(null)
+  const [operationOpen, setOperationOpen] = useState(false)
   const [showPurchases, setShowPurchases] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -198,7 +200,8 @@ function AssetDetailPage({
     color: 'secondary',
   }
   const pnlPositive = Number(asset?.profit_loss || 0) >= 0
-  const isStock = asset?.asset_type === 'stock'
+  const isManual = asset?.is_manual || !asset?.ticker
+  const isStock = asset?.asset_type === 'stock' && !isManual
 
   return (
     <div className="min-vh-100">
@@ -230,8 +233,8 @@ function AssetDetailPage({
                 <div>
                   <div className="fintrack-label mb-1">DETALHE DO ATIVO</div>
                   <h2 className="mb-1">
-                    {formatTicker(asset.ticker)}{' '}
-                    <span className="fintrack-muted fs-5">— {asset.name}</span>
+                    {isManual ? asset.name : formatTicker(asset.ticker)}{' '}
+                    {!isManual && <span className="fintrack-muted fs-5">— {asset.name}</span>}
                   </h2>
                 </div>
                 <Badge color={badge.color} pill className="px-3 py-2">
@@ -239,6 +242,7 @@ function AssetDetailPage({
                 </Badge>
               </div>
 
+              {!isManual && <>
               <Card className="fintrack-card mb-4">
                 <CardHeader className="bg-transparent border-bottom fw-semibold py-2 small fintrack-muted">
                   Cotação em Tempo Real
@@ -256,10 +260,15 @@ function AssetDetailPage({
                   <TradingViewAdvancedChart symbol={asset.tradingview_symbol} />
                 </CardBody>
               </Card>
+              </>}
 
               <Card className="fintrack-card mb-4">
                 <CardHeader className="bg-transparent border-bottom fw-semibold py-3 d-flex justify-content-between align-items-center">
                   <span>Posição aberta</span>
+                  <div className="d-flex gap-2">
+                  <Button size="sm" className="fintrack-btn-primary" onClick={() => setOperationOpen(true)}>
+                    + Registar operação
+                  </Button>
                   {asset.purchases?.length >= 1 && (
                     <Button
                       size="sm"
@@ -273,6 +282,7 @@ function AssetDetailPage({
                       {asset.purchases.length >= 2 ? 'Ver todas' : 'Gerir operação'}
                     </Button>
                   )}
+                  </div>
                 </CardHeader>
                 <CardBody>
                   <Row className="g-3">
@@ -298,9 +308,15 @@ function AssetDetailPage({
                         {formatNumber(asset.current_value)} {asset.currency || ''}
                       </div>
                     </Col>
+                    <Col xs="6" md="3">
+                      <div className="fintrack-muted small">Data de compra</div>
+                      <div className="fs-5 fw-bold">{formatDate(asset.purchase_date) || '—'}</div>
+                    </Col>
                     <Col xs="12">
                       <div className="fintrack-muted small">Lucro / Prejuízo</div>
-                      {asset.quote_stale && !asset.quote_updated_at ? (
+                      {isManual ? (
+                        <div className="fintrack-muted small mt-1">Sem cotação de mercado. O valor atual corresponde ao montante investido.</div>
+                      ) : asset.quote_stale && !asset.quote_updated_at ? (
                         <div className="fintrack-muted small mt-1">
                           Sem cotação guardada ainda (a usar preço de compra). Atualiza as
                           cotações no dashboard para calcular o valor atual.
@@ -346,7 +362,7 @@ function AssetDetailPage({
                   toggle={() => setShowPurchases(false)}
                   className="border-bottom px-4 py-3"
                 >
-                  Operações registadas — {formatTicker(asset.ticker)}
+                  Operações registadas — {formatTicker(asset.ticker) || asset.name}
                 </ModalHeader>
                 <ModalBody className="p-0">
                   {opError && (
@@ -519,6 +535,7 @@ function AssetDetailPage({
                 </ModalBody>
               </Modal>
 
+              {!isManual && <>
               <Row className="g-4 mt-1">
                 {isStock && (
                   <Col lg="6">
@@ -563,6 +580,13 @@ function AssetDetailPage({
                     : `Dados históricos (${formatTicker(asset.ticker)}) ainda não atualizados.`
                   : `Ativos do tipo ${badge.text} não guardam histórico diário.`}
               </p>
+              </>}
+              <OperationModal
+                isOpen={operationOpen}
+                asset={asset}
+                onClose={() => setOperationOpen(false)}
+                onSaved={() => reloadAsset().catch(() => navigate('/dashboard'))}
+              />
             </>
           )
         )}

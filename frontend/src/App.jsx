@@ -4,7 +4,11 @@ import { Container, Spinner } from 'reactstrap'
 import { formatTicker, getMe, logout } from './api/auth'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
+import LandingPage from './pages/LandingPage'
 
+const FinancePage = lazy(() => import('./pages/FinancePage'))
+const ComparisonPage = lazy(() => import('./pages/ComparisonPage'))
+const NewsPage = lazy(() => import('./pages/NewsPage'))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 const AssetDetailPage = lazy(() => import('./pages/AssetDetailPage'))
 
@@ -54,7 +58,7 @@ function App() {
       return
     }
     setWatchlistSymbols(
-      (items || []).map((item) => ({
+      (items || []).filter((item) => !item.is_manual && item.ticker).map((item) => ({
         proName: item.tradingview_symbol || item.ticker,
         title: formatTicker(item.ticker),
       })),
@@ -124,6 +128,20 @@ function App() {
             }
           />
           <Route
+            path="/financas"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <FinancePage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/ativos/:slug"
             element={
               <ProtectedRoute user={user} requireOnboardingCompleted>
@@ -137,7 +155,35 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path="/comparador"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <ComparisonPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/noticias"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <NewsPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<LandingPage user={user} />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </Suspense>

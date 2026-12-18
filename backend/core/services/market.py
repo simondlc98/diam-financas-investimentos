@@ -295,6 +295,7 @@ def sync_all_stocks_history(force=False):
             asset_type=PortfolioAsset.AssetType.STOCK,
             quantity__gt=0,
         )
+        .exclude(ticker="")
         .values_list("ticker", flat=True)
         .distinct()
     )

@@ -33,6 +33,8 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
   const [step, setStep] = useState(1)
   const [riskProfile, setRiskProfile] = useState(user.risk_profile || 'moderate')
   const [suggestions, setSuggestions] = useState([])
+  const [manual, setManual] = useState(false)
+  const [manualName, setManualName] = useState('')
   const [selectedTicker, setSelectedTicker] = useState('')
   const [customTicker, setCustomTicker] = useState('')
   const [quote, setQuote] = useState(null)
@@ -59,6 +61,8 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
       return
     }
     setError('')
+    setManual(false)
+    setManualName('')
     setSelectedTicker('')
     setPurchasePrice('')
     setAssetType(defaultType)
@@ -80,7 +84,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
 
   function handleAddAsset(e) {
     e.preventDefault()
-    if (!selectedTicker || !quantity || !purchasePrice) {
+    if ((!manual && !selectedTicker) || (manual && !manualName.trim()) || !quantity || !purchasePrice) {
       setError('Preenche a quantidade e o preço de compra.')
       return
     }
@@ -88,16 +92,18 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
     setAssets((prev) => [
       ...prev,
       {
-        ticker: selectedTicker,
-        name: quote?.name || selectedTicker,
+        ticker: manual ? '' : selectedTicker,
+        name: manual ? manualName.trim() : quote?.name || selectedTicker,
         asset_type: assetType,
         quantity,
         purchase_price: purchasePrice,
         executed_at: executedAt || null,
         notes,
-        currency: quote?.currency || 'USD',
+        currency: manual ? 'EUR' : quote?.currency || 'USD',
       },
     ])
+    setManual(false)
+    setManualName('')
     setSelectedTicker('')
     setCustomTicker('')
     setQuote(null)
@@ -246,8 +252,19 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                 </div>
               </Form>
 
-              {quote && (
+              <Button className="fintrack-btn-outline mb-3" disabled={loadingQuote}
+                onClick={() => {
+                  setManual(true)
+                  setQuote(null)
+                  setSelectedTicker('')
+                  setPurchasePrice('')
+                  setError('')
+                }}>
+                Registar manualmente (sem cotação)
+              </Button>
+              {(quote || manual) && (
                 <Card className="fintrack-card p-3 mb-4" style={{ borderColor: 'var(--ft-green)' }}>
+                  {quote && <>
                   <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                     <div>
                       <h5 className="mb-0">
@@ -285,8 +302,16 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                         : 'N/D'}
                     </Col>
                   </Row>
+                  </>}
 
                   <Form onSubmit={handleAddAsset}>
+                    {manual && (
+                      <FormGroup>
+                        <Label for="manualAssetName" className="small fintrack-muted">Nome do ativo</Label>
+                        <Input id="manualAssetName" className="fintrack-input" value={manualName}
+                          onChange={(e) => setManualName(e.target.value)} maxLength={120} required />
+                      </FormGroup>
+                    )}
                     <Row className="g-3">
                       <Col md="3">
                         <FormGroup className="mb-2">
@@ -377,7 +402,7 @@ function OnboardingPage({ user, onCompleted, onLogout }) {
                   <tbody>
                     {assets.map((a, idx) => (
                       <tr key={`${a.ticker}-${idx}`}>
-                        <td className="fw-bold">{formatTicker(a.ticker)}</td>
+                        <td className="fw-bold">{formatTicker(a.ticker) || "Manual"}</td>
                         <td>{a.name}</td>
                         <td>{formatQuantity(a.quantity)}</td>
                         <td>

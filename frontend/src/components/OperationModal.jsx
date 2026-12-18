@@ -22,8 +22,9 @@ import {
 } from '../api/auth'
 import { ASSET_TYPE_OPTIONS } from '../utils/constants'
 
-function OperationModal({ isOpen, onClose, onSaved }) {
+function OperationModal({ isOpen, onClose, onSaved, asset }) {
   const [suggestions, setSuggestions] = useState([])
+  const [manual, setManual] = useState(false)
   const [ticker, setTicker] = useState('')
   const [assetName, setAssetName] = useState('')
   const [assetType, setAssetType] = useState('stock')
@@ -38,11 +39,11 @@ function OperationModal({ isOpen, onClose, onSaved }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!isOpen || suggestions.length > 0) return
+    if (!isOpen || asset || manual || suggestions.length > 0) return
     getMarketSuggestions()
       .then((res) => setSuggestions(res.suggestions || []))
       .catch(() => {})
-  }, [isOpen, suggestions.length])
+  }, [isOpen, asset, manual, suggestions.length])
 
   async function lookupTicker(rawTicker, defaultType) {
     const clean = rawTicker.trim().toUpperCase()
@@ -70,23 +71,34 @@ function OperationModal({ isOpen, onClose, onSaved }) {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!ticker.trim() || !quantity || !purchasePrice) {
+    if ((!asset && !manual && !ticker.trim()) || !quantity || !purchasePrice) {
       setError('Preenche o código do ativo, a quantidade e o preço unitário.')
+      return
+    }
+    if (!asset && manual && !assetName.trim()) {
+      setError('Indica o nome do ativo manual.')
+      return
+    }
+    if (Number(quantity) <= 0 || Number(purchasePrice) <= 0) {
+      setError('A quantidade e o preço unitário devem ser positivos.')
       return
     }
     setError('')
     setSaving(true)
     try {
       await createAsset({
-        ticker: ticker.trim().toUpperCase(),
-        name: assetName.trim(),
-        asset_type: assetType,
+        ...(asset ? { asset_id: asset.id } : {
+          ticker: manual ? '' : ticker.trim().toUpperCase(),
+          name: assetName.trim(),
+          asset_type: assetType,
+        }),
         operation_type: operationType,
         quantity,
         purchase_price: purchasePrice,
         executed_at: executedAt || null,
         notes: notes.trim(),
       })
+      setManual(false)
       setTicker('')
       setAssetName('')
       setAssetType('stock')
@@ -115,7 +127,7 @@ function OperationModal({ isOpen, onClose, onSaved }) {
       data-bs-theme="dark"
     >
       <ModalHeader toggle={onClose} className="border-bottom px-4 py-3">
-        Registar operação
+        Registar operação{asset ? ` — ${asset.name}` : ''}
       </ModalHeader>
       <ModalBody className="p-4">
         {error && (
@@ -124,7 +136,7 @@ function OperationModal({ isOpen, onClose, onSaved }) {
           </Alert>
         )}
 
-        {suggestions.length > 0 && (
+        {!asset && !manual && suggestions.length > 0 && (
           <div className="mb-3">
             <div className="fintrack-muted small mb-2">Sugestões rápidas:</div>
             <div className="d-flex flex-wrap gap-2">
@@ -144,7 +156,30 @@ function OperationModal({ isOpen, onClose, onSaved }) {
         )}
 
         <Form onSubmit={handleSubmit} noValidate>
-          <FormGroup className="mb-3">
+          {!asset && (
+            <FormGroup check className="mb-3">
+              <Input id="newAssetManual" type="checkbox" checked={manual} disabled={loadingQuote}
+                onChange={(e) => {
+                  setManual(e.target.checked)
+                  setTicker('')
+                  setAssetName('')
+                  setQuote(null)
+                  setPurchasePrice('')
+                  setOperationType('buy')
+                  setError('')
+                }}
+              />
+              <Label for="newAssetManual" check>Registar manualmente (sem cotação)</Label>
+            </FormGroup>
+          )}
+          {!asset && manual && (
+            <FormGroup>
+              <Label for="newAssetName" className="small fintrack-muted">Nome do ativo</Label>
+              <Input id="newAssetName" className="fintrack-input" value={assetName}
+                onChange={(e) => setAssetName(e.target.value)} maxLength={120} required />
+            </FormGroup>
+          )}
+          {!asset && !manual && <FormGroup className="mb-3">
             <Label for="newAssetTicker" className="small fintrack-muted mb-2">
               Código do ativo
             </Label>
@@ -178,7 +213,7 @@ function OperationModal({ isOpen, onClose, onSaved }) {
                 {quote.currency}
               </div>
             )}
-          </FormGroup>
+          </FormGroup>}
 
           <Row className="g-3">
             <Col md="3">
@@ -194,11 +229,11 @@ function OperationModal({ isOpen, onClose, onSaved }) {
                   onChange={(e) => setOperationType(e.target.value)}
                 >
                   <option value="buy">Compra</option>
-                  <option value="sell">Venda</option>
+                  {(asset || !manual) && <option value="sell">Venda</option>}
                 </Input>
               </FormGroup>
             </Col>
-            <Col md="3">
+            {!asset && <Col md="3">
               <FormGroup className="mb-3">
                 <Label for="newAssetType" className="small fintrack-muted mb-2">
                   Tipo
@@ -217,7 +252,7 @@ function OperationModal({ isOpen, onClose, onSaved }) {
                   ))}
                 </Input>
               </FormGroup>
-            </Col>
+            </Col>}
             <Col md="3">
               <FormGroup className="mb-3">
                 <Label for="newAssetQty" className="small fintrack-muted mb-2">

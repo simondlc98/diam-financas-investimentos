@@ -141,8 +141,19 @@ export function getMarketSuggestions() {
   return request('/market/suggestions/')
 }
 
+export function getMarketNews() {
+  return request('/market/news/')
+}
+
 export function getMarketQuote(ticker) {
   return request(`/market/quote/?ticker=${encodeURIComponent(ticker)}`)
+}
+
+export function compareStocks(tickerA, tickerB) {
+  return request('/market/compare/', {
+    method: 'POST',
+    body: JSON.stringify({ ticker_a: tickerA, ticker_b: tickerB }),
+  })
 }
 
 export function completeOnboarding(payload) {
@@ -255,3 +266,16 @@ export function logout() {
     method: 'POST',
   })
 }
+
+export const getFinances = () => request('/transactions/')
+
+export const getMonthlySummary = (year, month) => request(`/transactions/summary/?year=${year}&month=${month}`)
+
+export function saveTransaction({ id, ...data }) {
+  return request(id ? `/transactions/${id}/` : '/transactions/', {
+    method: id ? 'PATCH' : 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export const deleteTransaction = id => request(`/transactions/${id}/`, { method: 'DELETE' })

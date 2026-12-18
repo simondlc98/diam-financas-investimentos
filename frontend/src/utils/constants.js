@@ -1,11 +1,15 @@
 export const ASSET_TYPE_LABELS = {
   stock: { text: 'Ações', color: 'success' },
+  real_estate: { text: 'Imobiliário', color: 'info' },
+  commodity: { text: 'Commodities', color: 'warning' },
+  savings: { text: 'Poupanças', color: 'primary' },
   crypto: { text: 'Cripto', color: 'warning' },
   other: { text: 'Outros Ativos', color: 'primary' },
 }
 
 export const ASSET_TYPE_OPTIONS = [
   { value: 'stock', label: 'Ações' },
+  { value: 'commodity', label: 'Commodities' },
   { value: 'crypto', label: 'Cripto' },
   { value: 'other', label: 'Outros Ativos' },
 ]

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Alert,
   Button,
@@ -23,7 +23,8 @@ import {
 import { login, register } from '../api/auth'
 
 function LoginPage({ onAuthenticated }) {
-  const [mode, setMode] = useState('login')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const mode = searchParams.get('mode') === 'register' ? 'register' : 'login'
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -33,7 +34,7 @@ function LoginPage({ onAuthenticated }) {
   const [success, setSuccess] = useState('')
 
   function switchMode(nextMode) {
-    setMode(nextMode)
+    setSearchParams(nextMode === 'register' ? { mode: 'register' } : {})
     setError('')
     setSuccess('')
   }
@@ -57,7 +58,7 @@ function LoginPage({ onAuthenticated }) {
         await register({ username, email, password })
         setPassword('')
         setConfirmPassword('')
-        setMode('login')
+        setSearchParams({}, { replace: true })
         setSuccess('Conta criada com sucesso! Inicia sessão para continuar.')
       }
     } catch (err) {
@@ -71,7 +72,7 @@ function LoginPage({ onAuthenticated }) {
     <div className="min-vh-100 d-flex flex-column">
       <Navbar className="fintrack-header py-3">
         <Container className="d-flex justify-content-between align-items-center">
-          <NavbarBrand tag={Link} to="/dashboard" className="fintrack-logo mb-0">
+          <NavbarBrand tag={Link} to="/" className="fintrack-logo mb-0">
             Fin<span>Track</span>
           </NavbarBrand>
         </Container>

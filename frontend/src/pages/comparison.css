@@ -1,0 +1,63 @@
+.comparison-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 1rem 0.75rem;
+  border-bottom: 1px solid var(--ft-border);
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.comparison-table th:first-child {
+  width: 36%;
+}
+
+.comparison-table td {
+  font-weight: 600;
+}
+
+.comparison-table tr:last-child td,
+.comparison-table tr:last-child th {
+  border-bottom: 0;
+}
+
+@media (max-width: 575px) {
+  .comparison-table th,
+  .comparison-table td {
+    padding: 0.75rem 0.3rem;
+    font-size: 0.85rem;
+  }
+}
+
+.compare-periods, .compare-stats {
+  background: var(--ft-bg);
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  padding: .25rem;
+}
+
+.compare-periods button {
+  background: transparent;
+  color: var(--ft-gray);
+  border: 0;
+  border-radius: 8px;
+  padding: .4rem .8rem;
+  font-weight: 600;
+}
+
+.compare-periods button:hover { color: var(--ft-white); }
+.compare-periods button[aria-pressed="true"] { background: var(--ft-green); color: var(--ft-bg); }
+.compare-plot { font-variant-numeric: tabular-nums; }
+.compare-track { position: relative; margin: 1.6rem 0 1rem 4rem; height: clamp(160px, 24vw, 260px); }
+.compare-track svg, .compare-track input { position: absolute; inset: 0; width: 100%; height: 100%; }
+.compare-track input { opacity: 0; cursor: crosshair; margin: 0; }
+.compare-track:focus-within { outline: 1px solid var(--ft-green); outline-offset: 4px; }
+.compare-track span { position: absolute; right: 101%; transform: translateY(-50%); color: var(--ft-gray); font-size: .75rem; }
+.compare-stats { padding: 1rem; height: 100%; }
+.compare-stats dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem; margin: 1rem 0 0; font-size: .9rem; }
+.compare-stats dt { font-weight: 400; color: var(--ft-gray); }
+.compare-stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

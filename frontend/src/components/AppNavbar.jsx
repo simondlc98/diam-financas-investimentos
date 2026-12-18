@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import {
   Alert,
   Badge,
@@ -87,6 +87,12 @@ function AppNavbar({
             Fin<span>Track</span>
           </NavbarBrand>
 
+          <nav className="d-flex flex-wrap justify-content-center gap-2 gap-sm-3 mx-auto order-3 order-md-0 mt-2 mt-md-0" aria-label="Secções">
+            <NavLink className="ft-section" to="/dashboard">Carteira</NavLink>
+            <NavLink className="ft-section" to="/financas">Finanças</NavLink>
+            <NavLink className="ft-section" to="/comparador">Comparador</NavLink>
+            <NavLink className="ft-section" to="/noticias">Notícias</NavLink>
+          </nav>
           <UncontrolledDropdown>
             <DropdownToggle
               caret

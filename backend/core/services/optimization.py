@@ -10,6 +10,7 @@ from .market import get_cached_quote, sync_stock_history
 from ..models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
 
 HISTORY_STALE_DAYS = 3
+TRADING_DAYS = 252
 OPTIMIZE_CACHE_TTL = 60 * 60 * 4  # 4 hours
 
 RISK_LABELS = {
@@ -19,7 +20,7 @@ RISK_LABELS = {
 }
 
 
-def _load_close_matrix(tickers):
+def load_close_matrix(tickers, *, common_end=False):
     """Build a DataFrame of daily EOD close prices and report truncation metadata."""
     rows = (
         StockDailyHistory.objects.filter(ticker__in=tickers)
@@ -34,6 +35,11 @@ def _load_close_matrix(tickers):
     pivot = df.pivot(index="date", columns="ticker", values="close_price")
     pivot = pivot.dropna(axis=1, how="all").sort_index()
 
+    if common_end and not pivot.empty:
+        # Never extend a comparison past either instrument's last real close.
+        pivot = pivot.loc[:pivot.apply(lambda col: col.last_valid_index()).min()]
+        return pivot.ffill(), None
+
     first_valid = pivot.apply(lambda col: col.first_valid_index())
     earliest_overall = first_valid.min()
     latest_start_ticker = first_valid.idxmax()
@@ -46,6 +52,10 @@ def _load_close_matrix(tickers):
 
     # Forward-fill gaps within each asset's active history without dropping older dates
     return pivot.ffill(), truncated_by
+
+
+def daily_returns(prices):
+    return prices.pct_change(fill_method=None).dropna(how="all")
 
 
 def _simulate_t_student_trajectories(
@@ -103,7 +113,7 @@ def run_monte_carlo_optimization(
     current_weights_map=None,
     initial_capital=5000.0,
     num_portfolios=3000,
-    periods_per_year=252,
+    periods_per_year=TRADING_DAYS,
     risk_free_rate=0.0,
     sync_missing=False,
 ):
@@ -117,11 +127,11 @@ def run_monte_carlo_optimization(
         for ticker in clean_tickers:
             sync_stock_history(ticker)
 
-    close_df, truncated_by = _load_close_matrix(clean_tickers)
+    close_df, truncated_by = load_close_matrix(clean_tickers)
     if close_df.empty or close_df.shape[1] < 2 or len(close_df) < 10:
         return None
 
-    returns = close_df.pct_change(fill_method=None).dropna(how="all")
+    returns = daily_returns(close_df)
     if len(returns) < 5 or returns.count().min() < 5:
         return None
 
@@ -243,7 +253,7 @@ def optimize_for_user(user, risk_profile):
             user=user,
             asset_type=PortfolioAsset.AssetType.STOCK,
             quantity__gt=0,
-        ).order_by("ticker")
+        ).exclude(ticker="").order_by("ticker")
     )
 
     current_values = {}

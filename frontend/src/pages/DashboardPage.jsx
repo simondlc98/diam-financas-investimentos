@@ -13,8 +13,10 @@ import {
   Container,
   Row,
   Spinner,
+  Table,
 } from 'reactstrap'
 import {
+  formatDate,
   formatDateTime,
   formatNumber,
   formatQuantity,
@@ -24,9 +26,9 @@ import {
 } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 import MonteCarloPanel from '../components/MonteCarloPanel'
+import MonthlyBudgetPanel from '../components/MonthlyBudgetPanel'
 import OperationModal from '../components/OperationModal'
 import {
-  TradingViewMarketOverview,
   TradingViewSingleTicker,
 } from '../components/TradingViewWidget'
 import { ASSET_TYPE_LABELS } from '../utils/constants'
@@ -115,6 +117,9 @@ function DashboardPage({
     profit_loss: '0.00',
     profit_loss_pct: '0.00',
     stocks: '0.00',
+    real_estate: '0.00',
+    commodities: '0.00',
+    savings: '0.00',
     crypto: '0.00',
     other: '0.00',
   }
@@ -141,9 +146,11 @@ function DashboardPage({
           <div className="fintrack-label mb-1">PORTFÓLIO DE ATIVOS</div>
           <h2 className="mb-1">Olá, {user.username}</h2>
           <p className="fintrack-muted small mb-0">
-            Tracking privado de ações, criptos e outros ativos
+            Carteira privada de ações, commodities, cripto e outros ativos
           </p>
         </div>
+
+        <MonthlyBudgetPanel />
 
         {loading ? (
           <div className="text-center py-5">
@@ -165,7 +172,7 @@ function DashboardPage({
             {error && <Alert color="warning">{error}</Alert>}
 
             <Row className="g-4 mb-4">
-              <Col xs="12" sm="6" lg="3">
+              <Col xs="12" sm="6">
                 <Card className="fintrack-card h-100">
                   <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Valor Atual</div>
@@ -176,7 +183,7 @@ function DashboardPage({
                   </CardBody>
                 </Card>
               </Col>
-              <Col xs="12" sm="6" lg="3">
+              <Col xs="12" sm="6">
                 <Card className="fintrack-card h-100">
                   <CardBody className="px-4 py-3">
                     <div className="fintrack-muted small">Lucro / Prejuízo</div>
@@ -209,16 +216,20 @@ function DashboardPage({
                   </CardBody>
                 </Card>
               </Col>
-              <Col xs="12" sm="6" lg="3">
-                <Card className="fintrack-card h-100">
-                  <CardBody className="px-4 py-3">
-                    <div className="fintrack-muted small">Cripto &amp; Outros</div>
-                    <h3 className="mt-2 mb-0 fintrack-blue">
-                      {formatNumber(Number(summary.crypto) + Number(summary.other))}
-                    </h3>
-                  </CardBody>
-                </Card>
-              </Col>
+              {[
+                ['Commodities', summary.commodities],
+                ['Cripto', summary.crypto],
+                ['Outros Ativos', Number(summary.other ?? 0) + Number(summary.real_estate ?? 0) + Number(summary.savings ?? 0)],
+              ].map(([label, amount]) => (
+                <Col xs="12" sm="6" lg="3" key={label}>
+                  <Card className="fintrack-card h-100">
+                    <CardBody className="px-4 py-3">
+                      <div className="fintrack-muted small">{label}</div>
+                      <h3 className="mt-2 mb-0">{formatNumber(amount ?? 0)}</h3>
+                    </CardBody>
+                  </Card>
+                </Col>
+              ))}
             </Row>
 
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 mt-2">
@@ -229,7 +240,7 @@ function DashboardPage({
                     ? 'Existem cotações desatualizadas — clica em Atualizar cotações.'
                     : latestQuoteAt
                       ? `Última atualização: ${formatDateTime(latestQuoteAt)}`
-                      : 'Cotações em tempo real'}
+                      : 'Valores registados em carteira'}
                 </span>
               </div>
               <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -276,13 +287,32 @@ function DashboardPage({
             {assets.length === 0 ? (
               <Card className="fintrack-card">
                 <CardBody className="p-4 text-center fintrack-muted">
-                  Ainda não tens ações, criptos ou ativos registados na tua conta.
+                  Ainda não tens ativos registados na tua conta.
                 </CardBody>
               </Card>
             ) : viewMode === 'list' ? (
               <Card className="fintrack-card">
                 <CardBody className="p-2">
-                  <TradingViewMarketOverview assets={assets} />
+                  <Table responsive hover className="fintrack-table mb-0">
+                    <thead><tr>
+                      <th>Ativo</th><th>Tipo</th><th>Quantidade</th><th>Data de compra</th>
+                      <th>Investido</th><th>Valor atual</th>
+                    </tr></thead>
+                    <tbody>
+                      {assets.map((item) => (
+                        <tr key={item.id}>
+                          <td><Link className="fintrack-green" to={`/ativos/${item.slug}`}>
+                            {formatTicker(item.ticker) || item.name}
+                          </Link></td>
+                          <td>{ASSET_TYPE_LABELS[item.asset_type]?.text || item.asset_type}</td>
+                          <td>{formatQuantity(item.quantity)}</td>
+                          <td>{formatDate(item.purchase_date) || '—'}</td>
+                          <td>{formatNumber(item.invested_value)}</td>
+                          <td>{formatNumber(item.current_value)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
                 </CardBody>
               </Card>
             ) : (
@@ -302,7 +332,7 @@ function DashboardPage({
                               to={`/ativos/${item.slug}`}
                               className="fw-bold fintrack-green text-decoration-none"
                             >
-                              {formatTicker(item.ticker)}
+                              {formatTicker(item.ticker) || item.name}
                             </Link>
                             <Badge color={badge.color}>{badge.text}</Badge>
                           </div>
@@ -314,9 +344,15 @@ function DashboardPage({
                           </Link>
                         </CardHeader>
                         <CardBody className="px-2 py-0">
-                          <TradingViewSingleTicker
-                            symbol={item.tradingview_symbol || item.ticker}
-                          />
+                          {item.is_manual || !item.ticker ? (
+                            <div className="p-3">
+                              <div className="fintrack-muted small">Valor registado · Sem cotação</div>
+                              <div className="fs-4 fw-semibold">{formatNumber(item.current_value)}</div>
+                              <div className="fintrack-muted small">Compra: {formatDate(item.purchase_date) || '—'}</div>
+                            </div>
+                          ) : (
+                            <TradingViewSingleTicker symbol={item.tradingview_symbol || item.ticker} />
+                          )}
                         </CardBody>
                         <CardFooter className="bg-transparent border-top px-4 py-3 d-flex justify-content-between align-items-center small">
                           <span className="fintrack-muted">

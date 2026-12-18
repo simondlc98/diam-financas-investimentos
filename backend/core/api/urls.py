@@ -1,5 +1,8 @@
 from django.urls import path
 
+from .comparison import market_compare_view
+from .finance import monthly_summary, transaction_detail, transactions
+from .news import market_news_view
 from .views import (
     asset_detail_view,
     complete_onboarding_view,
@@ -19,6 +22,9 @@ from .views import (
 )
 
 urlpatterns = [
+    path("transactions/", transactions),
+    path("transactions/summary/", monthly_summary, name="monthly-summary"),
+    path("transactions/<int:pk>/", transaction_detail),
     path("health/", health, name="health"),
     path("auth/register/", register_view, name="auth-register"),
     path("auth/login/", login_view, name="auth-login"),
@@ -26,6 +32,8 @@ urlpatterns = [
     path("auth/me/", me_view, name="auth-me"),
     path("market/suggestions/", market_suggestions_view, name="market-suggestions"),
     path("market/quote/", market_quote_view, name="market-quote"),
+    path("market/compare/", market_compare_view, name="market-compare"),
+    path("market/news/", market_news_view, name="market-news"),
     path("market/refresh/", market_refresh_view, name="market-refresh"),
     path("onboarding/complete/", complete_onboarding_view, name="onboarding-complete"),
     path("dashboard/", dashboard_view, name="dashboard"),

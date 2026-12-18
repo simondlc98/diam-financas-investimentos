@@ -158,8 +158,11 @@ def me_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def market_suggestions_view(request):
-    """Return curated asset suggestions for onboarding."""
-    return Response({"suggestions": SUGGESTED_ASSETS})
+    """Offer the user's active stocks alongside the curated suggestions."""
+    own = PortfolioAsset.objects.filter(
+        user=request.user, asset_type=PortfolioAsset.AssetType.STOCK, quantity__gt=0,
+    ).exclude(ticker="").order_by("ticker").values("ticker", "name")
+    return Response({"suggestions": SUGGESTED_ASSETS, "portfolio_stocks": list(own)})
 
 
 @api_view(["GET"])
@@ -211,16 +214,18 @@ def complete_onboarding_view(request):
     with transaction.atomic():
         for item in serializer.validated_data["assets"]:
             ticker = item["ticker"].strip().upper()
-            snapshot = get_cached_quote(ticker) or {}
-            position, _ = PortfolioAsset.objects.get_or_create(
-                user=request.user,
-                ticker=ticker,
-                defaults={
-                    "name": (item.get("name") or snapshot.get("name") or ticker).strip()[:120],
-                    "asset_type": item["asset_type"],
-                    "market_snapshot": snapshot,
-                },
-            )
+            snapshot = (get_cached_quote(ticker) or {}) if ticker else {}
+            defaults = {
+                "name": (item.get("name") or snapshot.get("name") or ticker).strip()[:120],
+                "asset_type": item["asset_type"],
+                "market_snapshot": snapshot,
+            }
+            if ticker:
+                position, _ = PortfolioAsset.objects.get_or_create(
+                    user=request.user, ticker=ticker, defaults=defaults,
+                )
+            else:
+                position = PortfolioAsset.objects.create(user=request.user, ticker="", **defaults)
             AssetOperation.objects.create(
                 asset=position,
                 operation_type=AssetOperation.OperationType.BUY,
@@ -263,6 +268,8 @@ def get_risk_labels():
 
 def _resolve_cached_price(asset, cached_quote_map, avg_price):
     """Resolve price from local cache/snapshot and flag staleness against QUOTE_TTL."""
+    if asset.is_manual:
+        return avg_price, None, False, None
     quote = cached_quote_map.get(asset.ticker) or (asset.market_snapshot or {})
     if quote.get("current_price") is not None:
         return (
@@ -285,16 +292,12 @@ def dashboard_view(request):
 
     total_invested = Decimal("0")
     total_current = Decimal("0")
-    by_type = {
-        PortfolioAsset.AssetType.STOCK: Decimal("0"),
-        PortfolioAsset.AssetType.CRYPTO: Decimal("0"),
-        PortfolioAsset.AssetType.OTHER: Decimal("0"),
-    }
+    by_type = dict.fromkeys(PortfolioAsset.AssetType.values, Decimal("0"))
 
     cached_quote_map = {
         c.ticker: c.data
         for c in MarketQuoteCache.objects.filter(
-            ticker__in=[a.ticker for a in user_assets]
+            ticker__in=[a.ticker for a in user_assets if not a.is_manual]
         )
     }
 
@@ -303,7 +306,7 @@ def dashboard_view(request):
     for asset in user_assets:
         qty = asset.quantity
         avg_price = asset.purchase_price
-        invested = qty * avg_price
+        invested = asset.invested_value
 
         current_price, quote, is_stale, updated_at = _resolve_cached_price(
             asset, cached_quote_map, avg_price
@@ -311,7 +314,7 @@ def dashboard_view(request):
         if is_stale:
             has_stale_quotes = True
 
-        current_value = qty * current_price
+        current_value = invested if asset.is_manual else qty * current_price
         pnl = current_value - invested
         pnl_pct = (pnl / invested * Decimal("100")) if invested > 0 else Decimal("0")
 
@@ -363,6 +366,9 @@ def dashboard_view(request):
                 "stocks": f"{by_type[PortfolioAsset.AssetType.STOCK]:.2f}",
                 "crypto": f"{crypto_val:.2f}",
                 "other": f"{by_type[PortfolioAsset.AssetType.OTHER]:.2f}",
+                "real_estate": f"{by_type[PortfolioAsset.AssetType.REAL_ESTATE]:.2f}",
+                "commodities": f"{by_type[PortfolioAsset.AssetType.COMMODITY]:.2f}",
+                "savings": f"{by_type[PortfolioAsset.AssetType.SAVINGS]:.2f}",
             },
             "has_stale_quotes": has_stale_quotes,
             "decision_insight": insight,
@@ -384,15 +390,15 @@ def asset_detail_view(request, slug):
 
     total_quantity = asset.quantity
     avg_purchase_price = asset.purchase_price
-    total_invested = total_quantity * avg_purchase_price
+    total_invested = asset.invested_value
 
-    cached_quote = get_cached_quote(asset.ticker)
+    cached_quote = get_cached_quote(asset.ticker) if not asset.is_manual else None
     cached_map = {asset.ticker: cached_quote} if cached_quote else {}
     current_price, quote, is_stale, updated_at = _resolve_cached_price(
         asset, cached_map, avg_purchase_price
     )
 
-    current_value = total_quantity * current_price
+    current_value = total_invested if asset.is_manual else total_quantity * current_price
     pnl = current_value - total_invested
     pnl_pct = (pnl / total_invested * Decimal("100")) if total_invested > 0 else Decimal("0")
 
@@ -426,7 +432,7 @@ def asset_detail_view(request, slug):
 
     last_synced_date = None
     evolution = []
-    if asset.asset_type == PortfolioAsset.AssetType.STOCK:
+    if asset.asset_type == PortfolioAsset.AssetType.STOCK and not asset.is_manual:
         meta = StockSyncMetadata.objects.filter(ticker=asset.ticker).first()
         if meta and meta.last_synced_date:
             last_synced_date = meta.last_synced_date.isoformat()
@@ -473,7 +479,8 @@ def asset_detail_view(request, slug):
             "current_value": f"{current_value:.2f}",
             "profit_loss": f"{pnl:.2f}",
             "profit_loss_pct": f"{pnl_pct:.2f}",
-            "currency": (quote or {}).get("currency") or "USD",
+            "currency": (quote or {}).get("currency") or ("EUR" if asset.is_manual else "USD"),
+            "market": quote,
             "quote_stale": is_stale,
             "quote_updated_at": updated_at,
             "last_synced_date": last_synced_date,
@@ -497,24 +504,29 @@ def create_asset_view(request):
     qty = item["quantity"]
     unit_price = item["purchase_price"]
     executed_at = item.get("executed_at") or timezone.localdate()
-    snapshot = get_cached_quote(ticker) or {}
+    snapshot = (get_cached_quote(ticker) or {}) if ticker else {}
 
     with transaction.atomic():
-        position = (
-            PortfolioAsset.objects.select_for_update()
-            .filter(user=request.user, ticker=ticker)
-            .first()
-        )
+        positions = PortfolioAsset.objects.select_for_update().filter(user=request.user)
+        if "asset_id" in item:
+            position = positions.filter(pk=item["asset_id"]).first()
+            if not position:
+                return Response(
+                    {"detail": "Ativo não encontrado."}, status=status.HTTP_404_NOT_FOUND,
+                )
+            if ticker and ticker != position.ticker:
+                return Response(
+                    {"detail": "O ticker não corresponde à posição existente."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        else:
+            position = positions.filter(ticker=ticker).first() if ticker else None
         if position:
-            if item["asset_type"] != position.asset_type:
+            if item.get("asset_type", position.asset_type) != position.asset_type:
                 return Response(
                     {"detail": "O tipo do ativo não corresponde à posição existente."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            new_name = (item.get("name") or "").strip()[:120]
-            if new_name and new_name != position.name:
-                position.name = new_name
-                position.save(update_fields=["name"])
         if op_type == AssetOperation.OperationType.SELL:
             if not position or position.quantity < qty:
                 return Response(
@@ -530,6 +542,10 @@ def create_asset_view(request):
                 asset_type=item["asset_type"],
                 market_snapshot=snapshot,
             )
+        new_name = (item.get("name") or "").strip()[:120]
+        if new_name and new_name != position.name:
+            position.name = new_name
+            position.save(update_fields=["name"])
 
         AssetOperation.objects.create(
             asset=position,
@@ -559,7 +575,7 @@ def create_asset_view(request):
 @throttle_classes([MarketRefreshThrottle])
 def market_refresh_view(request):
     """Refresh cached quotes and stock history: parallel yfinance network I/O, main-thread DB writes."""
-    user_assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0)
+    user_assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0).exclude(ticker="")
     seen = {}
     for asset in user_assets:
         seen.setdefault(asset.ticker, asset.asset_type)
@@ -632,7 +648,7 @@ def market_refresh_view(request):
 @permission_classes([IsAuthenticated])
 def portfolio_symbols_view(request):
     """Lightweight endpoint returning only TradingView symbols for the header ticker tape."""
-    assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0).only(
+    assets = PortfolioAsset.objects.filter(user=request.user, quantity__gt=0).exclude(ticker="").only(
         "ticker", "tradingview_symbol"
     )
     symbols = [
@@ -684,6 +700,8 @@ def operation_detail_view(request, op_id):
         {
             "quantity": f"{position.quantity:.8f}".rstrip("0").rstrip("."),
             "purchase_price": f"{position.purchase_price:.4f}",
+            "purchase_date": position.purchase_date,
+            "invested_value": f"{position.invested_value:.2f}",
         }
     )
 

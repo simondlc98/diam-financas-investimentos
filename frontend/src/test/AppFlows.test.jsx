@@ -88,6 +88,42 @@ describe('Frontend auth, operation and onboarding flows', () => {
     })
   })
 
+  it('registers a manual asset and records later operations by position ID', async () => {
+    vi.spyOn(api, 'getMarketSuggestions').mockResolvedValue({ suggestions: [] })
+    const quoteSpy = vi.spyOn(api, 'getMarketQuote')
+    const createSpy = vi.spyOn(api, 'createAsset').mockResolvedValue({ id: 8 })
+    const onSaved = vi.fn()
+    const onClose = vi.fn()
+    const { rerender } = render(<OperationModal isOpen onClose={onClose} onSaved={onSaved} />)
+
+    fireEvent.click(screen.getByLabelText('Registar manualmente (sem cotação)'))
+    fireEvent.change(screen.getByLabelText('Nome do ativo'), { target: { value: 'Apartamento' } })
+    const type = screen.getByLabelText('Tipo')
+    expect(Array.from(type.options, option => option.text)).toEqual([
+      'Ações', 'Commodities', 'Cripto', 'Outros Ativos',
+    ])
+    fireEvent.change(type, { target: { value: 'other' } })
+    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('Preço unitário'), { target: { value: '120000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar operação' }))
+    await waitFor(() => expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Apartamento', ticker: '', asset_type: 'other', quantity: '1',
+      purchase_price: '120000',
+    })))
+    expect(quoteSpy).not.toHaveBeenCalled()
+
+    rerender(<OperationModal isOpen onClose={onClose} onSaved={onSaved}
+      asset={{ id: 8, name: 'Apartamento', ticker: '', asset_type: 'other' }} />)
+    fireEvent.change(screen.getByLabelText('Operação'), { target: { value: 'sell' } })
+    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('Preço unitário'), { target: { value: '125000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar operação' }))
+    await waitFor(() => expect(createSpy).toHaveBeenLastCalledWith({
+      asset_id: 8, operation_type: 'sell', quantity: '1', purchase_price: '125000',
+      executed_at: null, notes: '',
+    }))
+  })
+
   it('supports keyboard risk selection and completing onboarding', async () => {
     vi.spyOn(api, 'getMarketSuggestions').mockResolvedValue({ suggestions: [] })
     const completeSpy = vi.spyOn(api, 'completeOnboarding').mockResolvedValue({

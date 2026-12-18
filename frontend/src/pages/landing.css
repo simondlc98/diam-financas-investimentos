@@ -1,0 +1,91 @@
+.landing-page {
+  line-height: 1.65;
+}
+
+.landing-nav,
+.landing-actions,
+.landing-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.landing-nav {
+  min-height: 76px;
+  justify-content: space-between;
+}
+
+.landing-nav-links a {
+  color: var(--ft-gray);
+  text-decoration: none;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.landing-nav-links a:hover,
+.landing-nav-links a:focus-visible {
+  color: var(--ft-green);
+}
+
+.landing-actions { gap: .65rem; }
+.landing-actions .btn { padding: .5rem .85rem; }
+
+.landing-hero {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+  padding: clamp(3rem, 8vw, 7rem) 0;
+}
+
+.landing-hero h1 {
+  max-width: 13ch;
+  margin-bottom: 1.5rem;
+  font-size: clamp(2.65rem, 5.5vw, 5rem);
+  line-height: 1.04;
+  letter-spacing: -.055em;
+  font-weight: 700;
+}
+
+.landing-hero h1 span { color: var(--ft-green); }
+.landing-lead { max-width: 52ch; color: var(--ft-gray); font-size: 1.1rem; margin-bottom: 2rem; }
+.landing-preview { padding: clamp(1.25rem, 3.5vw, 2.5rem); box-shadow: 0 25px 60px rgba(0, 0, 0, .24); }
+.landing-preview-header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 700; }
+.landing-balance { display: flex; flex-direction: column; margin: 1.75rem 0; }
+.landing-balance strong { color: var(--ft-green); font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; }
+.landing-preview-totals { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; }
+.landing-preview-totals div { display: flex; flex-direction: column; background: var(--ft-bg); padding: 1rem; border: 1px solid var(--ft-border); border-radius: 12px; }
+.landing-preview-totals strong { font-size: clamp(.95rem, 2.3vw, 1.22rem); }
+.landing-preview-chart { display: grid; gap: .9rem; margin-top: 1.75rem; }
+.landing-preview-chart > div { display: grid; grid-template-columns: 6rem 1fr; align-items: center; gap: .8rem; color: var(--ft-gray); font-size: .85rem; }
+.landing-bar { height: 8px; border-radius: 8px; background: var(--ft-border); overflow: hidden; }
+.landing-bar i { display: block; height: 100%; background: var(--ft-green); border-radius: inherit; }
+.landing-section { padding: clamp(2rem, 5vw, 4rem) 0; border-top: 1px solid var(--ft-border); scroll-margin-top: 1rem; }
+.landing-section h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); font-weight: 700; letter-spacing: -.035em; margin-bottom: 1.75rem; }
+.landing-feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.landing-feature { padding: 1.5rem; }
+.landing-icon { display: inline-grid; place-items: center; width: 43px; height: 43px; background: rgba(181, 248, 107, .1); color: var(--ft-green); border-radius: 10px; font-size: 1.5rem; font-weight: bold; margin-bottom: 1.15rem; }
+.landing-feature h3 { font-size: 1.2rem; font-weight: 700; }
+.landing-feature p, .landing-literacy p:not(.fintrack-label), .landing-literacy dd { color: var(--ft-gray); margin: 0; }
+.landing-literacy { display: grid; grid-template-columns: 1fr 1.4fr; gap: 3rem; }
+.landing-literacy dl { margin: 0; }
+.landing-literacy dl > div { padding: 1rem 0; border-bottom: 1px solid var(--ft-border); }
+.landing-literacy dl > div:first-child { padding-top: 0; }
+.landing-literacy dt { margin-bottom: .35rem; }
+.landing-footer { background: var(--ft-header); border-top: 1px solid var(--ft-border); }
+.landing-footer .container { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; }
+.landing-footer p { margin: 0; color: var(--ft-gray); font-size: .85rem; }
+
+@media (max-width: 991px) {
+  .landing-hero { grid-template-columns: 1fr; gap: 2.5rem; }
+  .landing-hero h1 { max-width: 15ch; }
+  .landing-preview { max-width: 620px; width: 100%; }
+}
+
+@media (max-width: 767px) {
+  .landing-nav { flex-wrap: wrap; padding-block: .8rem; gap: .8rem; }
+  .landing-nav-links { order: 3; width: 100%; justify-content: center; }
+  .landing-feature-grid, .landing-literacy { grid-template-columns: 1fr; }
+  .landing-literacy { gap: 1.5rem; }
+  .landing-footer .container { flex-wrap: wrap; }
+}
