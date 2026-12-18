@@ -3,15 +3,8 @@ import { Button, Container, Spinner } from 'reactstrap'
 import { compareStocks, formatNumber, getMarketSuggestions } from '../api/auth'
 import AppNavbar from '../components/AppNavbar'
 import ComparisonHistory from '../components/ComparisonHistory'
+import { COMPARISON_METRICS, SYMBOL_PATTERN } from '../utils/constants'
 import './comparison.css'
-
-const METRICS = [
-  { key: 'pe_ratio', label: 'P/E', description: 'Preço por ação / lucro por ação' },
-  { key: 'market_cap', label: 'Capitalização bolsista', description: 'Valor de mercado das ações' },
-  { key: 'ebitda', label: 'EBITDA', description: 'Resultado antes de juros, impostos, depreciações e amortizações' },
-  { key: 'enterprise_value', label: 'Enterprise Value', description: 'Valor total da empresa' },
-]
-const SYMBOL_PATTERN = /^[A-Z0-9.\-^=]{1,20}$/
 
 function metricValue(stock, key) {
   const value = stock[key]
@@ -135,7 +128,7 @@ export default function ComparisonPage(props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {METRICS.map(metric => (
+                  {COMPARISON_METRICS.map(metric => (
                     <tr key={metric.key}>
                       <th scope="row">
                         {metric.label}

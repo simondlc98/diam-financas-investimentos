@@ -1,35 +1,34 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { TV_BASE, TV_BASE_CONFIG } from '../utils/constants'
 
-function TradingViewWidget({ scriptSrc, config, height }) {
-  const containerRef = useRef(null)
+function TradingViewWidget({ scriptName, config, height }) {
+  const [container, setContainer] = useState(null)
   const [inView, setInView] = useState(
     () => typeof IntersectionObserver === 'undefined',
   )
   const [loadError, setLoadError] = useState(false)
-  const configJson = JSON.stringify(config)
+  const configJson = JSON.stringify({
+    ...TV_BASE_CONFIG,
+    ...(height ? { height } : {}),
+    ...config,
+  })
 
   useEffect(() => {
-    if (inView) return
-    const el = containerRef.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setInView(true)
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '150px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [inView])
-
-  useEffect(() => {
-    if (!inView) return
-    const container = containerRef.current
     if (!container) return
+
+    if (!inView) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            setInView(true)
+            observer.disconnect()
+          }
+        },
+        { rootMargin: '150px' },
+      )
+      observer.observe(container)
+      return () => observer.disconnect()
+    }
 
     container.innerHTML = ''
     const widgetDiv = document.createElement('div')
@@ -41,7 +40,7 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     container.appendChild(widgetDiv)
 
     const script = document.createElement('script')
-    script.src = scriptSrc
+    script.src = `${TV_BASE}${scriptName}`
     script.type = 'text/javascript'
     script.async = true
     script.innerHTML = configJson
@@ -51,7 +50,7 @@ function TradingViewWidget({ scriptSrc, config, height }) {
     return () => {
       container.innerHTML = ''
     }
-  }, [inView, scriptSrc, configJson, height])
+  }, [inView, container, scriptName, configJson, height])
 
   if (loadError) {
     return (
@@ -67,7 +66,7 @@ function TradingViewWidget({ scriptSrc, config, height }) {
   return (
     <div
       className="tradingview-widget-container"
-      ref={containerRef}
+      ref={setContainer}
       style={
         height ? { height: `${height}px`, overflow: 'hidden' } : undefined
       }
@@ -78,14 +77,8 @@ function TradingViewWidget({ scriptSrc, config, height }) {
 export function TradingViewSymbolInfo({ symbol }) {
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js"
-      config={{
-        symbol,
-        width: '100%',
-        locale: 'pt',
-        colorTheme: 'dark',
-        isTransparent: true,
-      }}
+      scriptName="embed-widget-symbol-info.js"
+      config={{ symbol }}
     />
   )
 }
@@ -93,16 +86,9 @@ export function TradingViewSymbolInfo({ symbol }) {
 export function TradingViewSingleTicker({ symbol }) {
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js"
+      scriptName="embed-widget-single-quote.js"
       height={84}
-      config={{
-        symbol,
-        width: '100%',
-        height: 84,
-        isTransparent: true,
-        colorTheme: 'dark',
-        locale: 'pt',
-      }}
+      config={{ symbol }}
     />
   )
 }
@@ -110,17 +96,14 @@ export function TradingViewSingleTicker({ symbol }) {
 export function TradingViewAdvancedChart({ symbol }) {
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"
+      scriptName="embed-widget-advanced-chart.js"
       height={620}
       config={{
-        width: '100%',
-        height: 620,
         symbol,
         interval: 'D',
         timezone: 'Europe/Lisbon',
         theme: 'dark',
         style: '1',
-        locale: 'pt',
         backgroundColor: '#191c22',
         gridColor: 'rgba(43, 48, 56, 0.5)',
         allow_symbol_change: false,
@@ -134,17 +117,12 @@ export function TradingViewAdvancedChart({ symbol }) {
 export function TradingViewSymbolNews({ symbol }) {
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-timeline.js"
+      scriptName="embed-widget-timeline.js"
       height={420}
       config={{
         feedMode: 'symbol',
         symbol,
-        isTransparent: true,
         displayMode: 'regular',
-        width: '100%',
-        height: 420,
-        colorTheme: 'dark',
-        locale: 'pt',
       }}
     />
   )
@@ -153,16 +131,11 @@ export function TradingViewSymbolNews({ symbol }) {
 export function TradingViewFundamentalData({ symbol }) {
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-financials.js"
+      scriptName="embed-widget-financials.js"
       height={520}
       config={{
-        isTransparent: true,
-        displayMode: 'regular',
-        width: '100%',
-        height: 520,
-        colorTheme: 'dark',
         symbol,
-        locale: 'pt',
+        displayMode: 'regular',
       }}
     />
   )
@@ -171,16 +144,9 @@ export function TradingViewFundamentalData({ symbol }) {
 export function TradingViewCompanyProfile({ symbol }) {
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-symbol-profile.js"
+      scriptName="embed-widget-symbol-profile.js"
       height={420}
-      config={{
-        width: '100%',
-        height: 420,
-        isTransparent: true,
-        colorTheme: 'dark',
-        symbol,
-        locale: 'pt',
-      }}
+      config={{ symbol }}
     />
   )
 }
@@ -191,41 +157,30 @@ export function TradingViewMarketOverview({ assets }) {
     d: `${String(item.ticker || '').replaceAll('-', '.')} — ${item.name}`,
   })
 
-  const tabs = [
-    {
-      title: 'Todos',
-      symbols: assets.map(toTvItem),
-    },
+  const categories = [
+    ['Ações', 'stock'],
+    ['Cripto', 'crypto'],
+    ['Outros', 'other'],
   ]
 
-  const stocks = assets.filter((a) => a.asset_type === 'stock')
-  if (stocks.length > 0) {
-    tabs.push({ title: 'Ações', symbols: stocks.map(toTvItem) })
-  }
-
-  const cryptos = assets.filter((a) => a.asset_type === 'crypto')
-  if (cryptos.length > 0) {
-    tabs.push({ title: 'Cripto', symbols: cryptos.map(toTvItem) })
-  }
-
-  const others = assets.filter((a) => a.asset_type === 'other')
-  if (others.length > 0) {
-    tabs.push({ title: 'Outros', symbols: others.map(toTvItem) })
-  }
+  const tabs = [
+    { title: 'Todos', symbols: assets.map(toTvItem) },
+    ...categories
+      .map(([title, type]) => ({
+        title,
+        symbols: assets.filter((a) => a.asset_type === type).map(toTvItem),
+      }))
+      .filter((tab) => tab.symbols.length > 0),
+  ]
 
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js"
+      scriptName="embed-widget-market-overview.js"
       height={720}
       config={{
-        colorTheme: 'dark',
         dateRange: '1M',
         showChart: true,
-        locale: 'pt',
-        width: '100%',
-        height: 720,
         largeChartUrl: '',
-        isTransparent: true,
         showSymbolLogo: true,
         showFloatingTooltip: false,
         plotLineColorGrowing: 'rgba(181, 248, 107, 1)',
@@ -243,18 +198,44 @@ export function TradingViewMarketOverview({ assets }) {
   )
 }
 
+export function TradingViewComparisonChart({ symbols, range = '12M' }) {
+  const [primary, ...others] = symbols.filter(Boolean)
+  if (!primary) return null
+
+  return (
+    <TradingViewWidget
+      scriptName="embed-widget-advanced-chart.js"
+      height={420}
+      config={{
+        symbol: primary,
+        compareSymbols: others.map((symbol) => ({
+          symbol,
+          position: 'SameScale',
+        })),
+        range,
+        timezone: 'Europe/Lisbon',
+        theme: 'dark',
+        style: '2',
+        backgroundColor: '#191c22',
+        gridColor: 'rgba(43, 48, 56, 0.5)',
+        allow_symbol_change: false,
+        save_image: false,
+        hide_side_toolbar: true,
+        support_host: 'https://www.tradingview.com',
+      }}
+    />
+  )
+}
+
 export function TradingViewTickerTape({ symbols }) {
   return (
     <TradingViewWidget
-      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js"
+      scriptName="embed-widget-ticker-tape.js"
       height={46}
       config={{
         symbols,
         showSymbolLogo: true,
-        isTransparent: true,
         displayMode: 'compact',
-        colorTheme: 'dark',
-        locale: 'pt',
       }}
     />
   )

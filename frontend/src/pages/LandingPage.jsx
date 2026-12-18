@@ -1,24 +1,6 @@
 import { Link } from 'react-router-dom'
 import './landing.css'
 
-const features = [
-  {
-    title: 'Finanças pessoais',
-    description: 'Regista receitas e despesas, acompanha o saldo mensal e percebe como se distribuem os teus gastos.',
-    icon: '€',
-  },
-  {
-    title: 'Carteira de investimentos',
-    description: 'Organiza os teus investimentos e acompanha a evolução dos ativos e das operações da tua carteira.',
-    icon: '↗',
-  },
-  {
-    title: 'Mercados financeiros',
-    description: 'Consulta informação sobre os ativos e aprofunda o teu conhecimento dos mercados financeiros.',
-    icon: '≋',
-  },
-]
-
 function LandingPage({ user }) {
   const accountDestination = user?.onboarding_completed ? '/dashboard' : '/onboarding'
   const startDestination = user ? accountDestination : '/login?mode=register'
@@ -73,13 +55,21 @@ function LandingPage({ user }) {
         <section id="funcionalidades" className="landing-section" aria-labelledby="features-title">
           <h2 id="features-title">Como o FinTrack te pode ajudar</h2>
           <div className="landing-feature-grid">
-            {features.map(({ title, description, icon }) => (
-              <article key={title} className="fintrack-card landing-feature">
-                <span className="landing-icon" aria-hidden="true">{icon}</span>
-                <h3>{title}</h3>
-                <p>{description}</p>
-              </article>
-            ))}
+            <article className="fintrack-card landing-feature">
+              <span className="landing-icon" aria-hidden="true">€</span>
+              <h3>Finanças pessoais</h3>
+              <p>Regista receitas e despesas, acompanha o saldo mensal e percebe como se distribuem os teus gastos.</p>
+            </article>
+            <article className="fintrack-card landing-feature">
+              <span className="landing-icon" aria-hidden="true">↗</span>
+              <h3>Carteira de investimentos</h3>
+              <p>Organiza os teus investimentos e acompanha a evolução dos ativos e das operações da tua carteira.</p>
+            </article>
+            <article className="fintrack-card landing-feature">
+              <span className="landing-icon" aria-hidden="true">≋</span>
+              <h3>Mercados financeiros</h3>
+              <p>Consulta informação sobre os ativos e aprofunda o teu conhecimento dos mercados financeiros.</p>
+            </article>
           </div>
         </section>
 

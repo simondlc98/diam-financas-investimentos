@@ -9,12 +9,14 @@ export function Switch({ options, value, change }) {
 }
 
 export function Overview({ periods, selected, select, date }) {
+
   const [mode, setMode] = useState('compare')
   const balance = mode === 'balance'
   const peak = Math.max(...periods.map(p => balance
     ? Math.abs(p.income - p.expense) : Math.max(p.income, p.expense)))
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(peak || 1)) - 1)
   const max = Math.max(2 * unit, Math.ceil(peak / (2 * unit)) * 2 * unit)
+
   return <section className="fintrack-card p-3 p-md-4">
     <div className="ft-between">
       <h2>Fluxo de caixa</h2>
@@ -54,12 +56,14 @@ export function Overview({ periods, selected, select, date }) {
 }
 
 export function Categories({ periods, selected, select, lookup, date }) {
+
   const [kind, setKind] = useState('expense')
   const [mode, setMode] = useState('share')
   const active = Object.values(lookup).filter(c => c.kind === kind && periods.some(p => p.sums[c.id]))
   const max = Math.max(...periods.map(p => p[kind]), 1)
   const peak = Math.max(1, ...active.flatMap(c => periods.map(p => p.sums[c.id] || 0)))
   const share = mode === 'share'
+
   return <section className="fintrack-card p-3 p-md-4">
     <div className="ft-between mb-3">
       <h2>Por categoria</h2>

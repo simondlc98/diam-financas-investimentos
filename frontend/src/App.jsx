@@ -70,7 +70,7 @@ function App() {
     try {
       await logout()
     } catch {
-      // Clear local session even if cookie was already invalidated on the server
+      console.error('Logout failed')
     } finally {
       setUser(null)
       setWatchlistSymbols(null)

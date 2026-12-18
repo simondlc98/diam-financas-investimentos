@@ -38,7 +38,6 @@ function AppNavbar({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    // Only fetch lightweight symbols when landing directly on a secondary page (e.g. /ativos/:slug)
     if (watchlistSymbols !== null) {
       return
     }

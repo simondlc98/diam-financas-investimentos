@@ -38,64 +38,6 @@ import {
 } from '../components/TradingViewWidget'
 import { ASSET_TYPE_LABELS } from '../utils/constants'
 
-function PositionEvolutionChart({ evolution, currency }) {
-  if (!evolution || evolution.length < 2) return null
-
-  const width = 640
-  const height = 180
-  const pad = 16
-  const allValues = evolution.flatMap((pt) => [pt.market_value, pt.invested])
-  const minVal = Math.min(...allValues)
-  const maxVal = Math.max(...allValues)
-  const span = maxVal - minVal || 1
-
-  const toCoords = (key) =>
-    evolution
-      .map((pt, idx) => {
-        const x = pad + (idx / (evolution.length - 1)) * (width - pad * 2)
-        const y = height - pad - ((pt[key] - minVal) / span) * (height - pad * 2)
-        return `${x.toFixed(1)},${y.toFixed(1)}`
-      })
-      .join(' ')
-
-  const latest = evolution[evolution.length - 1]
-
-  return (
-    <Card className="fintrack-card mb-4">
-      <CardHeader className="bg-transparent border-bottom px-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span>Evolução da Posição</span>
-        <span className="fintrack-muted small">
-          Mercado: <strong className="fintrack-green">{formatNumber(latest.market_value)} {currency}</strong>
-          {' · '}
-          Investido: <strong className="text-white">{formatNumber(latest.invested)} {currency}</strong>
-        </span>
-      </CardHeader>
-      <CardBody className="px-4 py-3">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-100" style={{ maxHeight: '200px' }}>
-          <polyline
-            fill="none"
-            stroke="#9298a3"
-            strokeWidth="2"
-            strokeDasharray="4 4"
-            points={toCoords('invested')}
-          />
-          <polyline
-            fill="none"
-            stroke="#b5f86b"
-            strokeWidth="2.5"
-            points={toCoords('market_value')}
-          />
-        </svg>
-        <div className="d-flex justify-content-between fintrack-muted small mt-1">
-          <span>{formatDate(evolution[0].date)}</span>
-          <span>Verde: Valor de mercado · Cinza tracejado: Investido</span>
-          <span>{formatDate(latest.date)}</span>
-        </div>
-      </CardBody>
-    </Card>
-  )
-}
-
 function AssetDetailPage({
   user,
   onLogout,
@@ -344,11 +286,6 @@ function AssetDetailPage({
                   </Row>
                 </CardBody>
               </Card>
-
-              <PositionEvolutionChart
-                evolution={asset.evolution}
-                currency={asset.currency || ''}
-              />
 
               <Modal
                 isOpen={showPurchases}

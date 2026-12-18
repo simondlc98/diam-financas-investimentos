@@ -50,24 +50,26 @@ function DashboardPage({
   const [refreshingQuotes, setRefreshingQuotes] = useState(false)
 
   const loadDashboard = useCallback(
-    (showSpinner = false) => {
+    async (showSpinner = false) => {
       if (showSpinner) {
         setLoading(true)
       }
-      return getDashboard()
-        .then((data) => {
+      try {
+        try {
+          const data = await getDashboard()
           setDashboard(data)
           setError('')
           if (onWatchlistChange) {
             onWatchlistChange(data.assets || [])
           }
-        })
-        .catch((err) => setError(err.message))
-        .finally(() => {
-          if (showSpinner) {
-            setLoading(false)
-          }
-        })
+        } catch (err) {
+          return setError(err.message)
+        }
+      } finally {
+        if (showSpinner) {
+          setLoading(false)
+        }
+      }
     },
     [onWatchlistChange],
   )

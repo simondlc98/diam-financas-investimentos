@@ -17,13 +17,7 @@ import {
   formatTicker,
   getPortfolioOptimization,
 } from '../api/auth'
-
-const ACTION_COLORS = {
-  'Acima do atual': 'success',
-  'Abaixo do atual': 'warning',
-  'Em linha': 'secondary',
-  Simulado: 'info',
-}
+import { ACTION_COLORS } from '../utils/constants'
 
 function MonteCarloPanel({ riskProfile, assetCount }) {
   const [data, setData] = useState(null)
@@ -32,7 +26,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
 
   useEffect(() => {
     let active = true
-    // Backend reads the persisted risk_profile; re-fetch when riskProfile or assetCount changes
+
     getPortfolioOptimization()
       .then((res) => {
         if (active) {
@@ -74,6 +68,7 @@ function MonteCarloPanel({ riskProfile, assetCount }) {
     )
   }
 
+  // Garante que dados existem antes de fazer render do componente
   if (!data?.available) {
     return null
   }
