@@ -219,16 +219,20 @@ def dashboard_view(request):
     )
 
 
-@api_view(["GET"])
+@api_view(["GET", "DELETE"])
 @permission_classes([IsAuthenticated])
 def asset_detail_view(request, slug):
-    # devolve a posição persistida e o histórico de operações (compras/vendas) da base de dados
+    # devolve a posição e operações, ou apaga a posição e todo o seu histórico
     asset = PortfolioAsset.objects.filter(user=request.user, slug=slug).first()
     if not asset:
         return Response(
             {"detail": "Ativo não encontrado."},
             status=status.HTTP_404_NOT_FOUND,
         )
+
+    if request.method == "DELETE":
+        asset.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     total_quantity = asset.quantity
     avg_purchase_price = asset.purchase_price

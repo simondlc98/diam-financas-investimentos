@@ -18,6 +18,7 @@ import {
   Table,
 } from 'reactstrap'
 import {
+  deleteAsset,
   deleteOperation,
   formatDate,
   formatDateTime,
@@ -63,6 +64,7 @@ function AssetDetailPage({
   })
   const [opError, setOpError] = useState('')
   const [opBusy, setOpBusy] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
 
   const reloadAsset = useCallback(() => {
     return getAssetDetail(slug).then((data) => {
@@ -137,6 +139,24 @@ function AssetDetailPage({
     }
   }
 
+  async function handleDeleteAsset() {
+    const assetName = formatTicker(asset.ticker) || asset.name
+    if (!window.confirm(`Apagar ${assetName} e todas as posições e operações associadas? Esta ação não pode ser desfeita.`)) {
+      return
+    }
+
+    setDeleteBusy(true)
+    setError('')
+    try {
+      await deleteAsset(slug)
+      if (onWatchlistChange) onWatchlistChange(null)
+      navigate('/dashboard')
+    } catch (err) {
+      setError(err.message)
+      setDeleteBusy(false)
+    }
+  }
+
   const badge = ASSET_TYPE_LABELS[asset?.asset_type] || {
     text: asset?.asset_type || '',
     color: 'secondary',
@@ -179,9 +199,20 @@ function AssetDetailPage({
                     {!isManual && <span className="fintrack-muted fs-5">— {asset.name}</span>}
                   </h2>
                 </div>
-                <Badge color={badge.color} pill className="px-3 py-2">
-                  {badge.text}
-                </Badge>
+                <div className="d-flex align-items-center gap-2">
+                  <Badge color={badge.color} pill className="px-3 py-2">
+                    {badge.text}
+                  </Badge>
+                  <Button
+                    size="sm"
+                    color="danger"
+                    outline
+                    disabled={deleteBusy}
+                    onClick={handleDeleteAsset}
+                  >
+                    {deleteBusy ? 'A apagar…' : 'Apagar ativo'}
+                  </Button>
+                </div>
               </div>
 
               {!isManual && <>

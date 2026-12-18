@@ -182,6 +182,12 @@ export function getAssetDetail(slug) {
   return request(`/assets/${encodeURIComponent(slug)}/`)
 }
 
+export function deleteAsset(slug) {
+  return request(`/assets/${encodeURIComponent(slug)}/`, {
+    method: 'DELETE',
+  })
+}
+
 export function createAsset(payload) {
   return request('/assets/', {
     method: 'POST',
