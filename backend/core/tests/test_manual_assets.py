@@ -15,7 +15,7 @@ class ManualAssetTests(APITestCase):
     def test_multiple_manual_positions_and_operations(self):
         self.client.force_authenticate(self.owner)
         assets = []
-        with patch("core.api.views.get_cached_quote") as quote:
+        with patch("core.api.views.portfolio.get_cached_quote") as quote:
             for asset_type in ("real_estate", "commodity", "savings", "stock"):
                 response = self.client.post(reverse("asset-create"), {
                     "name": "Posição manual",

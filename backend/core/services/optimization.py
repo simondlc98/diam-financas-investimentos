@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from .market import get_cached_quote, sync_stock_history
 from ..models import PortfolioAsset, StockDailyHistory, StockSyncMetadata
+from .optimization_cache import get_user_mc_cache_version
 
 HISTORY_STALE_DAYS = 3
 TRADING_DAYS = 252
@@ -288,6 +289,7 @@ def optimize_for_user(user, risk_profile):
     key_payload = json.dumps(
         {
             "user_id": user.id,
+            "cache_version": get_user_mc_cache_version(user.id),
             "risk_profile": risk_profile,
             "values": {t: round(v, 2) for t, v in sorted(current_values.items())},
             "sync_date": latest_sync.isoformat() if latest_sync else None,

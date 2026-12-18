@@ -194,7 +194,7 @@ class PortfolioAndMarketTests(APITestCase):
         cache.clear()
         super().tearDown()
 
-    @patch("core.api.views.fetch_ticker_info")
+    @patch("core.api.views.market.fetch_ticker_info")
     def test_create_asset_and_quote_validation(self, mock_fetch):
         def fake_fetch(symbol, force=False):
             data = {
@@ -285,9 +285,9 @@ class PortfolioAndMarketTests(APITestCase):
         ]
 
         with (
-            patch("core.api.views.fetch_yfinance_quote_data") as mock_quote,
-            patch("core.api.views.fetch_yfinance_history_rows", return_value=fake_rows) as mock_hist,
-            patch("core.api.views.ThreadPoolExecutor", wraps=__import__("concurrent.futures").futures.ThreadPoolExecutor) as mock_pool,
+            patch("core.api.views.market.fetch_yfinance_quote_data") as mock_quote,
+            patch("core.api.views.market.fetch_yfinance_history_rows", return_value=fake_rows) as mock_hist,
+            patch("core.api.views.market.ThreadPoolExecutor", wraps=__import__("concurrent.futures").futures.ThreadPoolExecutor) as mock_pool,
         ):
             mock_quote.side_effect = lambda sym, **kw: (
                 {"ticker": "BRK-A", "current_price": 650000.0, "fetched_at": timezone.now().isoformat()}
@@ -690,6 +690,18 @@ class MonteCarloOptimizationTests(APITestCase):
             self.assertEqual(second.status_code, status.HTTP_200_OK)
             mock_mc.assert_not_called()
 
+        with self.captureOnCommitCallbacks(execute=True):
+            position = PortfolioAsset.objects.get(user=user, ticker="PG")
+            position.name = "Procter & Gamble"
+            position.save(update_fields=["name"])
+        with patch(
+            "core.services.optimization.run_monte_carlo_optimization",
+            wraps=run_monte_carlo_optimization,
+        ) as mock_mc:
+            updated = self.client.get(reverse("portfolio-optimize"))
+            self.assertEqual(updated.status_code, status.HTTP_200_OK)
+            mock_mc.assert_called_once()
+
         # 3. Price change in MarketQuoteCache invalidates cache and recomputes
         MarketQuoteCache.objects.filter(ticker="NVDA").update(
             data={"ticker": "NVDA", "current_price": 240.0, "fetched_at": timezone.now().isoformat()}
@@ -701,3 +713,31 @@ class MonteCarloOptimizationTests(APITestCase):
             third = self.client.get(reverse("portfolio-optimize"))
             self.assertEqual(third.status_code, status.HTTP_200_OK)
             mock_mc.assert_called_once()
+
+    def test_portfolio_asset_signals_bump_optimization_version(self):
+        from ..services.optimization_cache import get_user_mc_cache_version
+
+        user = User.objects.create_user(username="mc_signal_user")
+        cache.clear()
+
+        with patch("core.signals.sync_stock_history") as mock_sync:
+            with self.captureOnCommitCallbacks(execute=True):
+                asset = PortfolioAsset.objects.create(
+                    user=user,
+                    ticker="AAPL",
+                    name="Apple",
+                    asset_type=PortfolioAsset.AssetType.STOCK,
+                    quantity=Decimal("1"),
+                )
+
+            mock_sync.assert_called_once_with("AAPL")
+            self.assertEqual(get_user_mc_cache_version(user.id), 3)
+
+            with self.captureOnCommitCallbacks(execute=True):
+                asset.name = "Apple Inc."
+                asset.save(update_fields=["name"])
+            self.assertEqual(get_user_mc_cache_version(user.id), 4)
+
+            with self.captureOnCommitCallbacks(execute=True):
+                asset.delete()
+            self.assertEqual(get_user_mc_cache_version(user.id), 5)
