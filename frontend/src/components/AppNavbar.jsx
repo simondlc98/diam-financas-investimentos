@@ -92,6 +92,7 @@ function AppNavbar({
             <NavLink className="ft-section" to="/financas">Finanças</NavLink>
             <NavLink className="ft-section" to="/comparador">Comparador</NavLink>
             <NavLink className="ft-section" to="/noticias">Notícias</NavLink>
+            <NavLink className="ft-section" to="/forum">Fórum</NavLink>
           </nav>
           <UncontrolledDropdown>
             <DropdownToggle

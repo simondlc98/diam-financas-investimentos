@@ -145,6 +145,17 @@ export function getMarketNews() {
   return request('/market/news/')
 }
 
+export function getForumMessages() {
+  return request('/forum/messages/')
+}
+
+export function postForumMessage(text) {
+  return request('/forum/messages/', {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  })
+}
+
 export function getMarketQuote(ticker) {
   return request(`/market/quote/?ticker=${encodeURIComponent(ticker)}`)
 }

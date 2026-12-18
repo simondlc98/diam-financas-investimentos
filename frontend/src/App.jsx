@@ -9,6 +9,7 @@ import LandingPage from './pages/LandingPage'
 const FinancePage = lazy(() => import('./pages/FinancePage'))
 const ComparisonPage = lazy(() => import('./pages/ComparisonPage'))
 const NewsPage = lazy(() => import('./pages/NewsPage'))
+const ForumPage = lazy(() => import('./pages/ForumPage'))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 const AssetDetailPage = lazy(() => import('./pages/AssetDetailPage'))
 
@@ -174,6 +175,20 @@ function App() {
             element={
               <ProtectedRoute user={user} requireOnboardingCompleted>
                 <NewsPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUserUpdated={setUser}
+                  watchlistSymbols={watchlistSymbols}
+                  onWatchlistChange={handleWatchlistChange}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/forum"
+            element={
+              <ProtectedRoute user={user} requireOnboardingCompleted>
+                <ForumPage
                   user={user}
                   onLogout={handleLogout}
                   onUserUpdated={setUser}
